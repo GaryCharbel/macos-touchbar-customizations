@@ -244,8 +244,9 @@ class PreferencesViewController: NSViewController {
 		layoutRow.alignment = .top
 		layoutRow.spacing = 40
 		let modeRow = NSStackView(views: [defaultTouchBarPresentationModeLabel, defaultTouchBarPresentationModePopUp])
-		modeRow.orientation = .horizontal
-		modeRow.alignment = .centerY
+		// The pop-up under its label, so the longest mode still fits the 600 pt window.
+		modeRow.orientation = .vertical
+		modeRow.alignment = .leading
 		modeRow.spacing = 8
 		let launchColumn = NSStackView(views: [launchAtLoginCheckbox, note, failure])
 		launchColumn.orientation = .vertical

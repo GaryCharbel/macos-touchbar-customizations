@@ -57,6 +57,17 @@ final class MenuLookTests: XCTestCase {
 		}
 	}
 
+	/// The menu and its submenus are always dark, so their material matches the dark item
+	/// fill in light mode too and no lighter rim reads as a border.
+	func testMenusAreAlwaysDark() throws {
+		let menu = try makeMenu()
+		let menus = [menu] + flatten(menu).compactMap(\.submenu)
+		XCTAssertGreaterThanOrEqual(menus.count, 2)
+		for menu in menus {
+			XCTAssertEqual(menu.appearance?.name, .darkAqua, menu.title)
+		}
+	}
+
 	func testAllItemsStillPresent() throws {
 		// AppKit gives every submenu item its own `submenuAction:`; it is not one of ours.
 		let actions = Set(flatten(try makeMenu()).compactMap { $0.action.map(NSStringFromSelector) })

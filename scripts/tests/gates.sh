@@ -291,6 +291,82 @@ chmod 644 "$net/App/AppDelegate.swift"
 net_copy "$net"
 mv "$net/$fetcher" "$net/App/Widgets/BuiltIn/NowPlaying/CoverDownloader.swift"
 expect_net_fail "$net" "the fetcher renamed"
+# The Discord sign-in file (spec 9.11): POST to discord.com/api/oauth2/token only.
+token=App/Widgets/BuiltIn/Discord/DiscordTokenExchange.swift
+ipc=App/Widgets/BuiltIn/Discord/DiscordIPCClient.swift
+[[ -f "$token" ]] || fail "$token is missing."
+[[ -f "$ipc" ]] || fail "$ipc is missing."
+net_copy "$net"
+printf '\nlet stray = URLSession.shared\n' >> "$net/App/Widgets/BuiltIn/Discord/DiscordRPCSession.swift"
+expect_net_fail "$net" "URLSession in another Discord file"
+net_copy "$net"
+printf '\nlet c = URLSession.shared\n' >> "$net/$ipc"
+expect_net_fail "$net" "URLSession in the IPC file"
+for other in api.discord.gg cdn.discordapp.com discord.gg i.scdn.co; do
+  net_copy "$net"
+  printf '\nprivate let other = "%s"\n' "$other" >> "$net/$token"
+  expect_net_fail "$net" "\"$other\" in the token file"
+done
+net_copy "$net"
+printf '\nprivate let again = "discord.com"\n' >> "$net/$token"
+expect_net_fail "$net" "\"discord.com\" twice in the token file"
+net_copy "$net"
+sed -i '' 's/"discord\.com"/"discord.com.evil.com"/' "$net/$token"
+expect_net_fail "$net" "the token file without the \"discord.com\" literal"
+net_copy "$net"
+printf '\nprivate let authorize = "/api/oauth2/authorize"\n' >> "$net/$token"
+expect_net_fail "$net" "a second path literal in the token file"
+net_copy "$net"
+printf '\nprivate let again = "/api/oauth2/token"\n' >> "$net/$token"
+expect_net_fail "$net" "the token path twice in the token file"
+net_copy "$net"
+printf '\nfunc g(r: inout URLRequest) { r.httpMethod = "GET" }\n' >> "$net/$token"
+expect_net_fail "$net" "httpMethod = \"GET\" in the token file"
+net_copy "$net"
+printf '\n// https://discord.com/api/oauth2/token\n' >> "$net/$token"
+expect_net_fail "$net" "an https:// literal in the token file"
+net_copy "$net"
+printf '\nlet redirect = "http://127.0.0.1"\n' >> "$net/App/Widgets/BuiltIn/Discord/DiscordPreferencesViewController.swift"
+expect_net_fail "$net" "an http:// literal in the Discord pane"
+net_copy "$net"
+mv "$net/$token" "$net/App/Widgets/BuiltIn/Discord/DiscordSignIn.swift"
+expect_net_fail "$net" "the token file renamed"
+
+step "Socket gate (scripts/check.sh --network-only)"
+# Sockets only in the Discord IPC file, and only Unix-domain ones (spec 9.11).
+for where in "$ipc" App/AppDelegate.swift Relaunch/main.swift Packages/PockKit/PockKit/Sources/Protocols/PKWidgetPreference.swift; do
+  net_copy "$net"
+  printf '\nlet family = AF_INET\n' >> "$net/$where"
+  expect_net_fail "$net" "AF_INET in $where"
+done
+for api in sockaddr_in getaddrinfo SOCK_DGRAM PF_INET NWListener; do
+  net_copy "$net"
+  printf '\nlet x = "%s"\n' "$api" >> "$net/$ipc"
+  expect_net_fail "$net" "$api in the IPC file"
+done
+net_copy "$net"
+printf '\nlet fd = socket(AF_UNIX, SOCK_STREAM, 0)\n' >> "$net/App/AppDelegate.swift"
+expect_net_fail "$net" "socket( outside the IPC file"
+net_copy "$net"
+printf '\nlet fd = socket(1, 1, 0)\n' >> "$net/App/Widgets/BuiltIn/Discord/DiscordRPCSession.swift"
+expect_net_fail "$net" "socket( in another Discord file"
+net_copy "$net"
+printf '\nlet fd = Darwin.socket(1, 1, 0)\n' >> "$net/App/AppDelegate.swift"
+expect_net_fail "$net" "Darwin.socket( outside the IPC file"
+net_copy "$net"
+printf '\nvar a = sockaddr_un()\n' >> "$net/Relaunch/main.swift"
+expect_net_fail "$net" "sockaddr_un outside the IPC file"
+net_copy "$net"
+printf '\nlet f = AF_UNIX\n' >> "$net/$token"
+expect_net_fail "$net" "AF_UNIX in the token file"
+net_copy "$net"
+rm "$net/$ipc"
+expect_net_fail "$net" "the IPC file missing"
+net_copy "$net"
+printf '\nfunc open(_ s: String) -> Int { return s.count }\nlet n = open("x")\n' >> "$net/App/AppDelegate.swift"
+"$net/scripts/check.sh" --network-only >/dev/null || fail "The socket gate rejects ordinary code."
+
+step "Network gate: missing folders"
 net_copy "$net"
 rm -rf "$net/App"
 expect_net_fail "$net" "App/ missing"
@@ -346,6 +422,47 @@ TBC_LSREGISTER="$u/bin/lsregister" "$unreg" "$u/missing" || fail "$unreg fails o
 TBC_LSREGISTER="$u/bin/lsregister" "$unreg" "$u" || fail "$unreg failed on a build directory."
 [[ $(grep -c '^-u ' "$u/calls.log") -eq 2 ]] || fail "$unreg should unregister the 2 built copies: $(cat "$u/calls.log")"
 if grep -q '/Applications' "$u/calls.log"; then fail "$unreg touched /Applications: $(cat "$u/calls.log")"; fi
+
+step "Release workflow (.github/workflows/release-please.yml)"
+# Least privilege and the asset upload: nothing granted by default, write access only
+# on the two jobs that need it, both limited to the public repo, and the upload job
+# runs only for a created release, builds with build-release.sh and attaches both files.
+command -v ruby >/dev/null || fail "ruby is needed to read the release workflow (it ships with macOS)."
+ruby -ryaml - .github/workflows/release-please.yml <<'RUBY' || fail "release-please.yml does not meet the release rules above."
+w = YAML.load_file(ARGV[0])
+errors = []
+errors << "top-level permissions must be {}" unless w["permissions"] == {}
+jobs = w["jobs"] || {}
+rp, up = jobs["release-please"], jobs["upload-assets"]
+errors << "missing job release-please" unless rp
+errors << "missing job upload-assets" unless up
+repo_guard = "github.repository == 'GaryCharbel/macos-touchbar-customizations'"
+if rp
+  errors << "release-please: permissions" unless rp["permissions"] == { "contents" => "write", "pull-requests" => "write" }
+  errors << "release-please: repository guard" unless rp["if"].to_s.include?(repo_guard)
+  errors << "release-please: outputs" unless (rp["outputs"] || {}).keys.sort == %w[release_created tag_name]
+end
+if up
+  errors << "upload-assets: permissions must be contents: write only" unless up["permissions"] == { "contents" => "write" }
+  errors << "upload-assets: repository guard" unless up["if"].to_s.include?(repo_guard)
+  errors << "upload-assets: must run only when release_created" unless up["if"].to_s.include?("needs.release-please.outputs.release_created == 'true'")
+  errors << "upload-assets: must need release-please" unless Array(up["needs"]).include?("release-please")
+  errors << "upload-assets: must run on macOS" unless up["runs-on"].to_s.start_with?("macos")
+  steps = up["steps"] || []
+  co = steps.find { |st| st["uses"].to_s.start_with?("actions/checkout@") }
+  errors << "upload-assets: must check out the tag" unless co && co.dig("with", "ref").to_s.include?("tag_name")
+  runs = steps.map { |st| st["run"].to_s }.join("\n")
+  errors << "upload-assets: must run scripts/build-release.sh" unless runs.include?("scripts/build-release.sh")
+  errors << "upload-assets: must upload with gh release upload" unless runs.include?("gh release upload")
+  errors << "upload-assets: must upload SHA256SUMS.txt" unless runs.include?("SHA256SUMS.txt")
+  errors << "upload-assets: must not use --snapshot" if runs.include?("--snapshot")
+end
+errors << "upload-assets: must use the job's GITHUB_TOKEN, not a secret" if up && up.to_s.include?("secrets.")
+unless errors.empty?
+  puts errors
+  exit 1
+end
+RUBY
 
 step "Entitlements"
 ent=App/Bundle/TouchbarCustomizations.entitlements

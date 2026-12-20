@@ -2,15 +2,15 @@
 //  SpotifyArtworkFetcher.swift
 //  Touchbar Customizations
 //
-//  The app's one network exception: downloads the current Spotify track's
+//  The app's first network exception: downloads the current Spotify track's
 //  album cover, over HTTPS, from Spotify's image host only, when the track changes and
 //  only while the "Show Spotify album covers" switch is on. The URL is the one
 //  Spotify itself reports; no URL is written in this file. Redirects are refused, no
 //  cookies are sent or kept, nothing is cached on disk, and a response must be an image
 //  of at most 2 MB. Covers are kept in memory only, already pixelated.
 //
-//  scripts/check.sh allows network APIs in this file and nowhere else, and allows no
-//  host but the one below. Keep other dotted string literals out of this file.
+//  scripts/check.sh allows network APIs in this file and DiscordTokenExchange.swift only,
+//  and allows no host but the one below here. Keep other dotted string literals out of this file.
 //
 
 import AppKit

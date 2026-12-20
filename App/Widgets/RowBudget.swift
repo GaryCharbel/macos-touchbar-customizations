@@ -17,11 +17,16 @@ enum RowBudget {
 
 	/// Between neighbouring items.
 	static let itemGap: CGFloat = 8
-	static let escWidth: CGFloat = 64
+	static let escWidth: CGFloat = 60
 	static let buddyWidth: CGFloat = 60
-	static let clockWidth: CGFloat = 131
+	static let clockWidth: CGFloat = 135
 	static let launcherIcon: CGFloat = 28
 	static let launcherGap: CGFloat = 8
+	/// Discord at its in-call width, so Volume's style doesn't jump when a call starts.
+	static let discordWidth: CGFloat = 84
+	/// In full width with voice status on: the in-call width plus the 6 pt gap and the
+	/// 100 pt text window.
+	static let discordVoiceStatusWidth: CGFloat = 190
 
 	/// 1085 pt full width, 781 pt next to the Control Strip.
 	static func limit(_ layout: LayoutStyle) -> CGFloat {
@@ -53,22 +58,36 @@ enum RowBudget {
 
 	/// The enabled built-ins other than Volume that are on the row, plus 8 pt between
 	/// neighbouring items. `disabled` holds full widget identifiers; `onRow` the item
-	/// identifiers on the row, nil for the default row (every enabled widget).
+	/// identifiers on the row, nil for the default row (every enabled widget). Discord is
+	/// not in the default row: it counts (at its in-call width) only when `onRow` holds it
+	/// and `discordInstalled` (called only then) says Discord is there. With Discord's voice
+	/// status on, in full width, Discord counts 190 pt and Now Playing's window is 152 pt.
 	static func widthWithoutVolume(layout: LayoutStyle, launcherApps: Int, coversOn: Bool, disabled: Set<String>,
-								   onRow: Set<String>? = nil) -> CGFloat {
-		let window = NowPlayingWidget.textWindow(layout: layout, launcherApps: launcherApps, coversOn: coversOn)
+								   onRow: Set<String>? = nil, discordInstalled: () -> Bool = { false },
+								   voiceStatusOn: Bool = false) -> CGFloat {
+		let window = NowPlayingWidget.textWindow(layout: layout, launcherApps: launcherApps, coversOn: coversOn,
+												 voiceStatusOn: voiceStatusOn)
+		let discord = voiceStatusOn && layout == .fullWidth ? discordVoiceStatusWidth : discordWidth
 		let items: [(String, CGFloat)] = [
 			(BuiltInWidgets.escIdentifier, escWidth),
 			(BuiltInWidgets.launcherIdentifier, launcherWidth(apps: launcherApps)),
 			(BuiltInWidgets.nowPlayingIdentifier, NowPlayingWidget.width(textWindow: window, coversOn: coversOn)),
 			(BuiltInWidgets.buddyIdentifier, buddyWidth),
-			(BuiltInWidgets.clockIdentifier, clockWidth)
+			(BuiltInWidgets.clockIdentifier, clockWidth),
+			(BuiltInWidgets.discordIdentifier, discordCounts(onRow: onRow, installed: discordInstalled) ? discord : 0)
 		]
 		let widths = items.filter { !disabled.contains($0.0) && onRow?.contains($0.0) != false && $0.1 > 0 }.map(\.1)
 		guard !widths.isEmpty else {
 			return 0
 		}
 		return widths.reduce(0, +) + CGFloat(widths.count - 1) * itemGap
+	}
+
+	private static func discordCounts(onRow: Set<String>?, installed: () -> Bool) -> Bool {
+		guard let onRow, onRow.contains(BuiltInWidgets.discordIdentifier) else {
+			return false
+		}
+		return installed()
 	}
 
 	/// The widest style with `widthWithoutVolume + 8 + width <= limit`: wide only in full

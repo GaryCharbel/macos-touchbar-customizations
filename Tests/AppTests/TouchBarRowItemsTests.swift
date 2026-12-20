@@ -106,6 +106,21 @@ final class TouchBarRowItemsTests: XCTestCase {
 		XCTAssertEqual(row, expected)
 	}
 
+	/// Discord is registered, normal priority, offered in Customize, and not in a fresh
+	/// install's row (Gary adds it after Volume).
+	func testDiscordIsRegisteredButNotInTheDefaultRow() throws {
+		let info = try XCTUnwrap(BuiltInWidgets.all.first { $0.bundleIdentifier == BuiltInWidgets.discordIdentifier })
+		XCTAssertEqual(info.name, "Discord")
+		XCTAssertEqual(BuiltInWidgets.discordIdentifier, "com.garycharbel.touchbar-customizations.discord")
+		let row = BuiltInWidgets.defaultRow(registered: BuiltInWidgets.all.map(\.bundleIdentifier), disabled: [])
+		XCTAssertFalse(row.contains(NSTouchBarItem.Identifier(BuiltInWidgets.discordIdentifier)))
+		let controller = RowTouchBarController()
+		XCTAssertTrue(controller.allowedCustomizationIdentifiers.contains(NSTouchBarItem.Identifier(BuiltInWidgets.discordIdentifier)))
+		let touchBar = try XCTUnwrap(controller.makeTouchBar())
+		let item = controller.touchBar(touchBar, makeItemForIdentifier: NSTouchBarItem.Identifier(BuiltInWidgets.discordIdentifier))
+		XCTAssertEqual(item?.visibilityPriority, .normal)
+	}
+
 	func testDefaultRowDropsDanglingFlexibleSpace() {
 		let row = BuiltInWidgets.defaultRow(registered: ["esc", "launcher"].map(BuiltInWidgets.identifier), disabled: [])
 		XCTAssertFalse(row.contains(.flexibleSpace))

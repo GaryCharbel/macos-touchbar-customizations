@@ -2,19 +2,36 @@
 
 ## Data
 
-- Touchbar Customizations makes **no network connections, with one exception
-  you can turn off**: when Manage widgets… › Now Playing › "Show Spotify
-  album covers" is on, it downloads the current track's cover from Spotify's image
-  server `i.scdn.co` over HTTPS, only when the track changes. The request
-  carries no cookies and no account data; the image is kept in memory only.
-  With the switch off, the app makes no network requests at all. There is no
-  account, server, sync, updater or widget download.
+- Touchbar Customizations makes **no network connections, with two exceptions
+  you can turn off** (both are off on a fresh install):
+  - when Manage widgets… › Now Playing › "Show Spotify album covers" is on,
+    it downloads the current track's cover from Spotify's image server
+    `i.scdn.co` over HTTPS, only when the track changes. The request carries
+    no cookies and no account data; the image is kept in memory only.
+  - when Manage widgets… › Discord › "Show voice channel" is on, it signs in
+    to your own Discord application: after you approve Discord's prompt, and
+    again only when the sign-in expires, it sends one HTTPS request to
+    `discord.com/api/oauth2/token` (PKCE, no client secret). The resulting
+    token is kept in your login keychain, which does not sync to iCloud, and
+    deleted when you turn the switch off.
+    Everything else (channel and speaker names) comes from the Discord app on
+    your Mac over a local socket and is kept in memory only.
+
+  With both switches off, the app makes no network requests at all. There is
+  no account, server, sync, updater or widget download.
 - **No telemetry.** Nothing is sent anywhere, and the app keeps no logs of what
   you do. `scripts/check.sh` fails if network APIs appear anywhere except the
-  one cover-fetching file, or if that file names any host but `i.scdn.co`.
+  cover-fetching file and the Discord sign-in file, if either names any host
+  but its own (`i.scdn.co`, `discord.com`), or if a socket is opened anywhere
+  but the Discord local-RPC file.
 - Settings (which widgets are on, their order, the Launcher's apps) are stored in
   the user's preferences for the bundle id `com.garycharbel.touchbar-customizations`
   and never leave the Mac.
+- **Accessibility.** The app uses macOS Accessibility to post the Esc key
+  and, for the Discord widget, to read the labels of Discord's own Touch Bar
+  buttons (Mute, Deafen) and Discord's Dock badge, and to press those two
+  buttons when you tap them. It reads nothing else from Discord and never
+  reads its log, messages, accounts or tokens.
 
 ## Private API
 

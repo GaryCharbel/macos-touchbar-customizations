@@ -2,7 +2,7 @@
 //  StubURLProtocol.swift
 //  AppTests
 //
-//  Stands in for the network in the cover-fetcher tests. Installed only through a
+//  Stands in for the network in the cover-fetcher and Discord token tests. Installed only through a
 //  session configuration's `protocolClasses`, never registered globally, so nothing
 //  else in the process is affected. Records every request; a request with no stub
 //  fails the test and is answered with an error. Nothing leaves the machine.
@@ -25,11 +25,19 @@ final class StubURLProtocol: URLProtocol {
 	private static let lock = NSLock()
 	private static var _stubs: [String: Stub] = [:]
 	private static var _requests: [URLRequest] = []
+	private static var _bodies: [Data] = []
 
 	/// Every request that reached the stub, in order.
 	static var requests: [URLRequest] {
 		lock.lock(); defer { lock.unlock() }
 		return _requests
+	}
+
+	/// The body of every request, in order (empty when it had none). URL loading moves a
+	/// request's body into a stream, so it is read here.
+	static var bodies: [Data] {
+		lock.lock(); defer { lock.unlock() }
+		return _bodies
 	}
 
 	static func stub(_ url: String, _ stub: Stub) {
@@ -42,6 +50,7 @@ final class StubURLProtocol: URLProtocol {
 		lock.lock(); defer { lock.unlock() }
 		_stubs = [:]
 		_requests = []
+		_bodies = []
 	}
 
 	/// An ephemeral configuration that sends every request to this stub only.
@@ -61,8 +70,10 @@ final class StubURLProtocol: URLProtocol {
 
 	override func startLoading() {
 		let url = request.url?.absoluteString ?? ""
+		let body = request.httpBody ?? Self.read(request.httpBodyStream)
 		Self.lock.lock()
 		Self._requests.append(request)
+		Self._bodies.append(body)
 		let stub = Self._stubs[url]
 		Self.lock.unlock()
 		guard let stub, let requestURL = request.url else {
@@ -91,5 +102,23 @@ final class StubURLProtocol: URLProtocol {
 	}
 
 	override func stopLoading() {}
+
+	private static func read(_ stream: InputStream?) -> Data {
+		guard let stream else {
+			return Data()
+		}
+		stream.open()
+		defer { stream.close() }
+		var data = Data()
+		var buffer = [UInt8](repeating: 0, count: 4096)
+		while stream.hasBytesAvailable {
+			let count = stream.read(&buffer, maxLength: buffer.count)
+			guard count > 0 else {
+				break
+			}
+			data.append(buffer, count: count)
+		}
+		return data
+	}
 
 }

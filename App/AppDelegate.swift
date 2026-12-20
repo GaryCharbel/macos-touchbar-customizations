@@ -72,6 +72,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 	// MARK: Row menu
 	private lazy var advancedMenuItem: NSMenuItem = {
 		let menu = NSMenu(title: "menu.advanced".localized.uppercased())
+		// Always dark, as the main menu, so the material matches the dark item fill.
+		menu.appearance = NSAppearance(named: .darkAqua)
 		menu.addItem(NSMenuHeader.new(title: "general.action.reload".localized))
 		menu.addItem(NSMenuItemCustomView.new(
 			title: "menu.advanced.reload_app".localized,
@@ -114,6 +116,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 	// MARK: Main bar menu items
 	// swiftlint:disable function_body_length
 	internal func setupMainBarMenuItems() {
+		// Always dark, so the menu's own material matches the dark item fill in light mode
+		// too and no lighter rim reads as a border.
+		mainBarMenu.appearance = NSAppearance(named: .darkAqua)
 		// MARK: About Pock
 		mainBarMenu.addItem(NSMenuHeader.new(title: "menu.general".localized))
 		mainBarMenu.addItem(NSMenuItemCustomView.new(

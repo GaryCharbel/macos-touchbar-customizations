@@ -94,10 +94,13 @@ final class VolumeWidget: NSObject, PKWidget {
 		let layout: LayoutStyle = Preferences[.layoutStyle]
 		let apps = LauncherStore().apps().filter { $0.url != nil }.count
 		let covers: Bool = Preferences[.spotifyCoversEnabled]
+		let voice: Bool = Preferences[.discordVoiceStatusEnabled]
 		let disabled = Set(Preferences[.disabledWidgets] as [String])
 		let onRow = RowBudget.savedRow(in: Preferences.store).map(Set.init)
 		return (layout, RowBudget.widthWithoutVolume(layout: layout, launcherApps: apps, coversOn: covers,
-													 disabled: disabled, onRow: onRow))
+													 disabled: disabled, onRow: onRow,
+													 discordInstalled: { DiscordLauncher.shared.isInstalled },
+													 voiceStatusOn: voice))
 	}
 
 	var customizationLabel: String = "Volume"
@@ -459,7 +462,7 @@ final class VolumeWidget: NSObject, PKWidget {
 		// The same signals as Now Playing's live resize, plus the widgets turned on or off
 		// (`WidgetToggles` posts `.shouldReloadRow`) and items added or removed with Customize.
 		for name in [NSNotification.Name.shouldReloadRow, .launcherAppsDidChange, .spotifyCoversDidChange,
-					 .rowItemsDidChange] {
+					 .rowItemsDidChange, .discordVoiceStatusDidChange] {
 			settingsObservers.append(notificationCenter.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
 				self?.onMain { $0.budgetDidChange() }
 			})

@@ -16,5 +16,9 @@ import AppKit
     
     /// Resets preferences to default values.
     func reset()
+
+    /// Whether the pane has settings to reset; when `false` no reset button is shown.
+    /// Missing means `true`.
+    @objc optional var hasResettableSettings: Bool { get }
     
 }

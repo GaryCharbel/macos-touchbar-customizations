@@ -207,7 +207,7 @@ class WidgetsManagerViewController: NSViewController {
 			scroll.widthAnchor.constraint(equalToConstant: Layout.listWidth),
 			scroll.bottomAnchor.constraint(equalTo: customizeRowButton.topAnchor, constant: -24),
 			customizeRowButton.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 40),
-			customizeRowButton.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -40),
+			customizeRowButton.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -24),
 
 			widgetNameLabel.topAnchor.constraint(equalTo: root.topAnchor, constant: 44),
 			widgetNameLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: Layout.detailX),
@@ -297,7 +297,7 @@ extension WidgetsManagerViewController {
 		addChild(preferences)
 		widgetPreferencesContainer.addSubview(preferences.view)
 		preferences.view.edgesToSuperview()
-        widgetPreferencesResetButton.isHidden = false
+		widgetPreferencesResetButton.isHidden = !(preferences.hasResettableSettings ?? true)
 	}
 
 	private func unloadPreferencesContainerWithTitle(_ title: String) {
@@ -311,7 +311,7 @@ extension WidgetsManagerViewController {
 
     @objc private func resetWidgetPreferences(_ sender: Any?) {
         selectedPreferences?.reset()
-        unloadPreferencesContainerWithTitle("Resetting preferences to default values…")
+        unloadPreferencesContainerWithTitle("widgets-manager.list.resetting-preferences".localized)
         async(after: 1.325) { [weak self] in
             self?.updatePreferencesContainerForSelectedPreferences()
         }

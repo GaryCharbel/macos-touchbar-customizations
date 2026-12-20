@@ -86,6 +86,39 @@ final class PreferencesLookTests: XCTestCase {
 		}
 	}
 
+	/// DEFAULT TOUCH BAR SHOWS: fits the 600 pt window, inside its margin, in every mode.
+	func testDefaultModeRowFitsInEveryMode() {
+		let controller = PreferencesViewController()
+		let window = AppController.shared.makeWindow(for: controller)
+		controller.selectTab(0)
+		let popUp = controller.defaultTouchBarPresentationModePopUp
+		XCTAssertGreaterThan(popUp.numberOfItems, 1)
+		for index in 0..<popUp.numberOfItems {
+			popUp.selectItem(at: index)
+			popUp.invalidateIntrinsicContentSize()
+			window.layoutIfNeeded()
+			XCTAssertEqual(window.frame.width, 600, popUp.titleOfSelectedItem ?? "")
+			let frame = popUp.convert(popUp.bounds, to: nil)
+			XCTAssertLessThanOrEqual(frame.maxX, 600 - PreferencesViewController.Layout.margin, popUp.titleOfSelectedItem ?? "")
+			let desc = controller.defaultTouchBarPresentationModeDesc
+			XCTAssertGreaterThanOrEqual(desc.convert(desc.bounds, to: nil).minY, 0, "the pane still fits the window's height")
+		}
+		window.contentViewController = nil
+	}
+
+	/// Copy shows no Markdown and spells -ize throughout, as the app's name does.
+	func testCopyHasNoBackticksAndOneSpelling() throws {
+		let url = try XCTUnwrap(Bundle(for: AppDelegate.self).url(forResource: "Localisations", withExtension: "strings"))
+		let strings = try XCTUnwrap(NSDictionary(contentsOfFile: url.path) as? [String: String])
+		for (key, value) in strings {
+			XCTAssertFalse(value.contains("`"), key)
+			XCTAssertFalse(value.lowercased().contains("customis"), key)
+		}
+		XCTAssertEqual("menu.customization".localized.uppercased(), "CUSTOMIZATION")
+		XCTAssertEqual("preferences.double-control.desc".localized,
+					   "Double press the ^Control key to switch between Touchbar Customizations and the system Touch Bar.")
+	}
+
 	func testBothWindowsUseTheLook() {
 		for controller in [PreferencesViewController(), WidgetsManagerViewController()] as [NSViewController] {
 			let window = AppController.shared.makeWindow(for: controller)
@@ -286,6 +319,40 @@ final class PreferencesLookTests: XCTestCase {
 	}
 
 	// MARK: Widgets manager
+
+	/// A pane with nothing to reset shows no reset button; one with settings does.
+	func testResetButtonOnlyForPanesWithSettings() {
+		let discord = makeManager(selecting: BuiltInWidgets.discordIdentifier)
+		XCTAssertTrue(discord.children.contains { $0 is DiscordPreferencesViewController })
+		XCTAssertTrue(discord.widgetPreferencesResetButton.isHidden)
+
+		let nowPlaying = makeManager(selecting: BuiltInWidgets.nowPlayingIdentifier)
+		XCTAssertTrue(nowPlaying.children.contains { $0 is NowPlayingPreferencesViewController })
+		XCTAssertFalse(nowPlaying.widgetPreferencesResetButton.isHidden)
+	}
+
+	/// CUSTOMIZE ROW… and RESET PREFERENCES… sit on one baseline at the bottom.
+	func testBottomButtonsShareABaseline() {
+		let controller = makeManager(selecting: BuiltInWidgets.nowPlayingIdentifier)
+		let window = AppController.shared.makeWindow(for: controller)
+		window.layoutIfNeeded()
+		XCTAssertEqual(controller.customizeRowButton.frame.minY, controller.widgetPreferencesResetButton.frame.minY)
+		XCTAssertEqual(controller.customizeRowButton.lastBaselineOffsetFromBottom,
+					   controller.widgetPreferencesResetButton.lastBaselineOffsetFromBottom)
+		window.contentViewController = nil
+	}
+
+	/// The no-selection title fits beside the list without truncating.
+	func testNoSelectionTitleFits() {
+		let controller = makeManager()
+		let window = AppController.shared.makeWindow(for: controller)
+		window.layoutIfNeeded()
+		let label = controller.widgetNameLabel
+		label.stringValue = "widgets-manager.list.select-widget".localized.uppercased()
+		let available = controller.view.bounds.width - WidgetsManagerViewController.Layout.detailX - 24
+		XCTAssertLessThanOrEqual(label.intrinsicContentSize.width, available)
+		window.contentViewController = nil
+	}
 
 	func testAuthorAndVersionStillShown() throws {
 		let esc = try XCTUnwrap(BuiltInWidgets.all.first { $0.bundleIdentifier == BuiltInWidgets.escIdentifier })

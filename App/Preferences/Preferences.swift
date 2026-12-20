@@ -56,8 +56,14 @@ internal struct Preferences {
         case showDebugConsoleOnLaunch
 		case disabledWidgets
 		case launcherApps
-		/// Now Playing shows Spotify's album cover (the app's one network use). Off by default.
+		/// Now Playing shows Spotify's album cover (network exception 1 of 2). Off by default.
 		case spotifyCoversEnabled
+		/// Discord voice status (network exception 2 of 2). Off by default.
+		case discordVoiceStatusEnabled
+		/// Gary's own Discord application's client id (public, not a secret). None by default.
+		case discordClientID
+		/// The redirect URI registered with that application. None by default.
+		case discordRedirectURI
 	}
 	/// Registers or unregisters the login item. Returns false when the service refused: the
 	/// status stays as it was, and the failure is logged.
@@ -92,15 +98,17 @@ internal struct Preferences {
                 case .allowBlankTouchBar, .launchAtLogin:
                     return false as! T
                 case .layoutStyle:
-                    return LayoutStyle.withControlStrip as! T
+                    return LayoutStyle.fullWidth as! T
                 case .mouseSupportEnabled:
                     return true as! T
                 case .showTrackingArea:
                     return false as! T
                 case .userDefinedPresentationMode:
                     return PresentationMode.undefined as! T
-                case .showDebugConsoleOnLaunch, .spotifyCoversEnabled:
+                case .showDebugConsoleOnLaunch, .spotifyCoversEnabled, .discordVoiceStatusEnabled:
                     return false as! T
+                case .discordClientID, .discordRedirectURI:
+                    return "" as! T
                 case .disabledWidgets, .launcherApps:
                     return [String]() as! T
                 }

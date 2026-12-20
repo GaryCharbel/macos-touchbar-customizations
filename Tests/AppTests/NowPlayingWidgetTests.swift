@@ -250,6 +250,30 @@ final class NowPlayingWidgetTests: XCTestCase {
 		}
 	}
 
+	/// While Discord's voice status is on, the full-width text window is 152 pt (spec A4);
+	/// next to the Control Strip nothing changes. The widget follows the switch live.
+	func testTextWindowShrinksWhileVoiceStatusOn() {
+		XCTAssertEqual(NowPlayingWidget.voiceStatusTextWindow, 152)
+		for covers in [false, true] {
+			for apps in [0, 6, 8] {
+				XCTAssertEqual(NowPlayingWidget.textWindow(layout: .fullWidth, launcherApps: apps, coversOn: covers,
+														   voiceStatusOn: true), 152)
+				XCTAssertEqual(NowPlayingWidget.textWindow(layout: .withControlStrip, launcherApps: apps,
+														   coversOn: covers, voiceStatusOn: true), apps >= 8 ? 100 : 116)
+			}
+		}
+		layout = .fullWidth
+		let widget = activeWidget(.playing(coverTrack()))
+		XCTAssertEqual(widget.progressView.frame.width, 260)
+		Preferences[.discordVoiceStatusEnabled] = true
+		center.post(name: .discordVoiceStatusDidChange, object: nil)
+		XCTAssertEqual(widget.progressView.frame.width, 152)
+		XCTAssertEqual(widget.view.fittingSize.width, 330 - 108)
+		Preferences[.discordVoiceStatusEnabled] = false
+		center.post(name: .discordVoiceStatusDidChange, object: nil)
+		XCTAssertEqual(widget.progressView.frame.width, 260)
+	}
+
 	func testFullWidthWidths() {
 		layout = .fullWidth
 		launcherApps = 8
