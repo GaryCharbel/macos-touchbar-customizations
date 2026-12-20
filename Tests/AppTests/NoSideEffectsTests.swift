@@ -65,6 +65,22 @@ final class NoSideEffectsTests: XCTestCase {
 		token.cancel()
 	}
 
+	/// Creating the Discord widget under tests reads no Accessibility, installs no AX
+	/// observer and starts no timer, even with the row active.
+	func testDiscordIsInertUnderTests() throws {
+		installRecordingPresenter()
+		let widgets = BuiltInWidgets.all.compactMap { ($0.principalClass as? PKWidget.Type)?.init() }
+		let widget = try XCTUnwrap(widgets.compactMap { $0 as? DiscordWidget }.first)
+		XCTAssertTrue(widget.reader is InertAXReader)
+		XCTAssertEqual(widget.row.observerCount, 0)
+		XCTAssertFalse(widget.row.isPolling)
+		XCTAssertFalse(widget.badge.isOnRow)
+		XCTAssertEqual(widget.width, 0, "no Discord under tests")
+		let direct = DiscordWidget()
+		XCTAssertEqual(direct.row.observerCount, 0)
+		XCTAssertFalse(direct.row.isPolling)
+	}
+
 	/// Creating every registered widget, and even starting the shared Now Playing source,
 	/// sends no Apple event to Spotify (so no Automation prompt) and registers no
 	/// distributed-notification observer.

@@ -5,10 +5,10 @@
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-2A1B4D)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-BBAAF5)](LICENSE)
 
-A pixel-type row for the MacBook Pro **Touch Bar** that stays on screen **in every app**: your own **app launcher**, **Spotify's track** with its cover and **play / pause / skip buttons**, a **volume** bar, **Esc**, a pixel **clock** with red seconds, and a small **mascot** whose mood follows your Mac.
+A pixel-type row for the MacBook Pro **Touch Bar** that stays on screen **in every app**: your own **app launcher**, **Spotify's track** with its cover and **play / pause / skip buttons**, a **volume** bar, **Discord** with its unread count and **mute / deafen** buttons during a call, **Esc**, a pixel **clock** with red seconds, and a small **mascot** whose mood follows your Mac.
 
 <p align="center">
-  <img src="assets/row-hero.gif" alt="Touchbar Customizations running on a Touch Bar in the full-width layout: ESC, Launcher app icons with red dots under the running apps, the volume speaker and bar, the buddy mascot and the pixel clock ticking its red seconds" width="100%">
+  <img src="assets/row-hero.gif" alt="Touchbar Customizations running on a Touch Bar in the full-width layout: ESC, Launcher app icons with red dots under the running apps, the volume speaker and bar, Discord in a call (unread dot, mic muted, headphones, channel GENERAL), the buddy mascot and the pixel clock ticking its red seconds" width="100%">
 </p>
 
 <p align="center"><b><a href="https://github.com/GaryCharbel/macos-touchbar-customizations/releases/latest">⬇ Download the latest release</a></b> · unzip, move to Applications · <a href="#install">install guide</a></p>
@@ -21,13 +21,14 @@ The system Touch Bar changes with every app, and macOS has no setting to keep yo
 
 ## What's new
 
+- **v0.2.0**: the **Discord** widget. Discord's icon opens Discord and shows its unread dot or count; during a call, mic and headphones buttons mute and deafen through Discord's own Touch Bar buttons. Optional **voice status** on the full-width row: the channel name and who is speaking, through a Discord app you register yourself. This adds the second opt-in network exception, off by default (see [Privacy](#privacy)).
 - **v0.1.0**: first public release. Six built-in widgets (Esc, Launcher, Now Playing for Spotify, Volume, the buddy, the clock), two layouts, opt-in Spotify covers, a universal build and SHA-256 checksums.
 
 All versions: [Releases](https://github.com/GaryCharbel/macos-touchbar-customizations/releases).
 
 ## What it does
 
-Default order, left to right: Esc, Launcher, (space), Now Playing, Volume, Buddy, Clock. Nothing below runs while the row is hidden. Each widget can be switched off in Preferences › Widgets.
+Default order, left to right: Esc, Launcher, (space), Now Playing, Volume, Buddy, Clock. Discord is not in the default row; drag it in with **Customize row…** (it fits best right after Volume). Nothing below runs while the row is hidden. Each widget can be switched off in Preferences › Widgets.
 
 ### Esc
 
@@ -55,6 +56,17 @@ Your own app shortcuts as 28 pt icons, with a **red dot under each running app**
 
 A pixel speaker and a **16-step bar**. Tap the speaker to mute, slide the bar to set the level. The bar turns red while the volume changes. Next to the Control Strip it gets narrower, down to the speaker alone when the row is full. Reacts to CoreAudio events, no polling.
 
+### Discord
+
+<img src="assets/discord-call.png" alt="Discord in a call on the full-width row: the icon with the unread dot, the mic muted (slashed), the headphones, and the voice channel GENERAL" height="30">
+
+- **The icon** is Discord's own. Tap it to open Discord, or bring it to the front if it is running.
+- **Unread badge** on the icon's corner, copied from Discord's Dock badge: a dot for unread messages, a number for mentions (`9+` above 9). Read every 5 s, only while the row is visible and Discord is running. Never red.
+- **Mute and deafen** during a call: a mic and a headphones button appear next to the icon. A tap presses Discord's own **Mute** or **Deafen** button on the Touch Bar, through Accessibility. The change is real: others in the call hear it. The mic is red only while it is live (in a call and not muted); a slash shows muted or deafened. The glyph changes only after Discord confirms the new state.
+- **Voice status** (optional, off by default, full-width layout only): after the headphones, the voice channel's name, or the name of whoever is speaking with a red dot. It needs a Discord application of your own, see [Discord voice status](#discord-voice-status). While it is on, Now Playing's text gets narrower (152 pt instead of 260) so the row still fits.
+
+Widths: nothing if Discord is not installed, 28 pt out of a call, 84 pt in a call, 190 pt in a call with voice status. Needs Accessibility; without it, the icon still opens Discord but the badge and buttons are hidden. Discord's Touch Bar labels are matched in English only (`Mute`, `Deafen`, `Disconnect`); with Discord in another language the call buttons don't appear. A label the app doesn't recognise leaves that button dim, and a dim button does nothing.
+
 ### Buddy
 
 <img src="assets/buddy.png" alt="The buddy mascot" height="30">
@@ -74,7 +86,7 @@ Hours:minutes in chunky pixel digits with the **seconds in red**. Follows the sy
   - **With Control Strip**: the row takes 781 pt and the system Control Strip stays on the right.
   - **Full width**: the row takes the whole 1085 pt bar.
 - **Customize the row**: switch widgets on or off in Preferences › Widgets; rearrange them with **Customize row…** in Preferences or **Customize Touch Bar…** in the menu-bar menu. When every widget is off, the row shows the buddy and a **Customize ›** button, unless Allow blank Touch Bar is on.
-- **Manage widgets…** in the menu holds each widget's own settings: Launcher apps and the Now Playing cover switch.
+- **Manage widgets…** in the menu holds each widget's own settings: Launcher apps, the Now Playing cover switch, and Discord's status and voice-status sign-in.
 
 ## Install
 
@@ -113,7 +125,10 @@ defaults delete com.garycharbel.touchbar-customizations
 tccutil reset Accessibility com.garycharbel.touchbar-customizations
 tccutil reset PostEvent com.garycharbel.touchbar-customizations
 tccutil reset AppleEvents com.garycharbel.touchbar-customizations
+security delete-generic-password -s com.garycharbel.touchbar-customizations.discord -a voice-status
 ```
+
+The last line removes the Discord voice-status sign-in from your login keychain, if you connected one (turning the switch off also deletes it). To revoke it on Discord's side too: Discord › User Settings › Authorized Apps › Deauthorize.
 
 ### Permissions
 
@@ -121,31 +136,55 @@ The app asks only when a feature needs one. Each is listed in System Settings �
 
 | Permission | Used for | When macOS asks |
 |---|---|---|
-| **Accessibility** | Esc only: posting the Escape key to the frontmost app. | The first time you tap Esc. It is checked on every tap, so it works as soon as you allow it. |
+| **Accessibility** | Esc: posting the Escape key to the frontmost app. Discord: reading the labels of Discord's own Touch Bar buttons (Mute, Deafen) and its Dock badge, and pressing those two buttons when you tap them. | The first time you tap Esc. Discord doesn't ask: **Manage widgets… › Discord** shows **NEEDS ACCESSIBILITY** and a button that opens the settings page. |
 | **Automation › Spotify** | Now Playing only: reading Spotify's track and sending play, pause and skip. | The first time Now Playing talks to Spotify. If you said no, the widget shows **ALLOW**; tap it to open the Automation settings. |
 | **Administrator password** | **Relaunch Touch Bar…** in the menu's Row section, which restarts the system's `TouchBarServer`. | Each time you use that item. Nothing else asks for it. |
 
-Each build is ad-hoc signed, so macOS sees an updated app as a new one. After an update, remove Touchbar Customizations from the Accessibility list (**−**) and add it again, or Esc stops working.
+Each build is ad-hoc signed, so macOS sees an updated app as a new one. After an update, remove Touchbar Customizations from the Accessibility list (**−**) and add it again, or Esc and Discord stop working.
 
 ### Privacy
 
-- **No network access**, with one opt-in exception: Spotify album covers. They are **off by default** (**Manage widgets… › Now Playing › Show Spotify album covers**). When on, the app downloads the cover over HTTPS from Spotify's image server `i.scdn.co`, only when the track changes, refuses redirects, and keeps covers in memory only. Until a cover is ready, or if it can't be fetched, a violet `?` stands in.
+- **No network connections, with two exceptions you can turn off** (both are off on a fresh install):
+  - when **Manage widgets… › Now Playing › Show Spotify album covers** is on, the app downloads the current track's cover from Spotify's image server `i.scdn.co` over HTTPS, only when the track changes. The request carries no cookies and no account data; the image is kept in memory only. Redirects are refused. Until a cover is ready, or if it can't be fetched, a violet `?` stands in.
+  - when **Manage widgets… › Discord › Show voice channel** is on, the app signs in to your own Discord application: after you approve Discord's prompt, and again only when the sign-in expires, it sends one HTTPS request to `discord.com/api/oauth2/token` (PKCE, no client secret). The resulting token is kept in your login keychain, which does not sync to iCloud, and deleted when you turn the switch off.
+
+  With both switches off, the app makes no network requests at all. There is no account, server, sync, updater or widget download.
+- **Local socket.** Everything else the voice status shows (channel and speaker names) comes from the Discord app on your Mac over a local socket and is kept in memory only. It is a Unix-domain socket that Discord itself opens in your user's temporary folder; the app opens it only while the switch is on and the Discord widget is on the visible row.
+- **Keychain.** The Discord token is one item in your login keychain (service `com.garycharbel.touchbar-customizations.discord`), readable on this Mac only, after first unlock. It is never written to preferences or logs. The app never reads Discord's own tokens, accounts or cookies.
+- **Accessibility.** The app uses macOS Accessibility to post the Esc key and, for the Discord widget, to read the labels of Discord's own Touch Bar buttons (Mute, Deafen) and Discord's Dock badge, and to press those two buttons when you tap them. It reads nothing else from Discord and never reads its log, messages, accounts or tokens.
 - **No telemetry**, analytics, crash reporting, account, updater or widget downloads.
 - **Settings stay on your Mac**, in `~/Library/Preferences/com.garycharbel.touchbar-customizations.plist`.
-- CI fails the build if network APIs or URLs appear in the app sources outside the one cover file.
+- CI fails the build if network APIs appear anywhere except the cover-fetching file and the Discord sign-in file, if either names any host but its own (`i.scdn.co`, `discord.com`), or if a socket is opened anywhere but the Discord local-RPC file.
+
+### Discord voice status
+
+Optional. It shows your voice channel's name, or who is speaking, after Discord's mute and deafen buttons. It works only in the **Full width** layout. Discord currently allows the local voice API (RPC) only for an application's owner and the testers it lists, so you register your own application; the app ships no client ID. About 5 minutes:
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications), signed in as yourself, and choose **New Application**. Any name works.
+2. On its **OAuth2** page, copy the **Client ID** (it is not a secret). Under **Redirects**, add `http://127.0.0.1` and save. Don't copy or reset the Client Secret; the app never uses one.
+3. Turn on **Public Client** on the same page. The app signs in without a client secret, so Discord needs this setting.
+4. In Touchbar Customizations, open **Manage widgets… › Discord**, turn on **Show voice channel**, paste the Client ID, and type `http://127.0.0.1` as the redirect URI.
+5. Press **CONNECT**. Discord shows a prompt naming your application and its two permissions (`rpc`, `rpc.voice.read`). Press **Authorize**. The pane shows **CONNECTED**.
+6. Join a voice channel: the row shows the channel's name, and the speaker's name with a red dot while someone talks.
+
+Your Discord account must be the application's owner or one of its testers; anyone else gets **SIGN-IN FAILED**. To undo: turn the switch off (the token is deleted), then Discord › User Settings › Authorized Apps › **Deauthorize**.
 
 ## How it works
 
 ```mermaid
 flowchart LR
     A[Menu-bar app<br/>AppDelegate, AppController] --> B[Row controller<br/>layout, Control Strip]
-    B --> C[Built-in widget registry<br/>Esc, Launcher, Clock, Buddy,<br/>Now Playing, Volume]
+    B --> C[Built-in widget registry<br/>Esc, Launcher, Clock, Buddy,<br/>Now Playing, Volume, Discord]
     C --> D[PockKit<br/>widget base classes]
     B --> E[Private Touch Bar API<br/>DFRFoundation, system-modal row]
     E --> F[(TouchBarServer)]
     C -. Apple Events .-> G[Spotify]
     C -. CGEvent .-> H[Frontmost app: Escape key]
     C -. CoreAudio .-> I[Output volume]
+    C -. Accessibility .-> J[Discord app<br/>Touch Bar buttons, Dock badge]
+    C -. local socket, opt-in .-> J
+    C -. HTTPS sign-in, opt-in .-> K[(discord.com)]
+    C -. HTTPS covers, opt-in .-> L[(i.scdn.co)]
 ```
 
 The app is one menu-bar process. Its widgets are compiled in and listed in `App/Widgets/BuiltInWidgets.swift`; nothing is loaded from disk.
@@ -157,7 +196,7 @@ macOS has no public API for a Touch Bar row that stays in every app. The app pre
 Details that matter:
 - **All private calls live in `App/Private/`.** Everything else uses public API.
 - **A missing Touch Bar is not an error.** With the lid closed, on an external display only, or while `TouchBarServer` restarts, the app skips presenting the row instead of crashing. If the row doesn't come back, use Relaunch Touch Bar… (see [Troubleshooting](#troubleshooting)).
-- **Nothing runs off screen.** The clock, buddy, Now Playing and Volume start only while the row is visible and stop when it is hidden.
+- **Nothing runs off screen.** The clock, buddy, Now Playing, Volume and Discord start only while the row is visible and stop when it is hidden.
 - Because it uses undocumented API, a macOS update can break it, and it can't be sold on the Mac App Store.
 
 ### Now Playing: talking to Spotify
@@ -165,6 +204,12 @@ Details that matter:
 The system now-playing API returns nothing to third-party apps on macOS 15.4 and later, so the widget asks **Spotify directly through Apple Events**. It refreshes when Spotify posts a playback change and when Spotify opens or quits; between events, only the progress line moves, once a second. The buttons send Spotify's own play-pause, next and previous commands.
 
 With covers on, each cover is shrunk to **15 × 15 pixels** and mapped onto six colours of the mascot's palette, so it reads as pixel art on the bar.
+
+### Discord: its own Touch Bar buttons
+
+During a call, Discord puts its own **Mute** and **Deafen** buttons on the Touch Bar. The widget reads those buttons' labels through Accessibility, and a tap sends one press to the matching button, at most one every 300 ms. It matches buttons by their exact label, never by position, so it never presses Disconnect or anything it doesn't recognise. An Accessibility observer on Discord wakes the widget when the buttons change, with a 5 s re-read as a fallback while the row is visible. The unread badge is the label macOS shows on Discord's Dock icon.
+
+Voice status uses Discord's local RPC instead: a Unix-domain socket Discord opens on your Mac. The app sends four commands only: `AUTHORIZE`, `AUTHENTICATE`, `GET_SELECTED_VOICE_CHANNEL` and `SUBSCRIBE` (to voice-channel and speaking events). None of them changes your Discord settings; mute and deafen stay on the Accessibility path. Speaking events redraw at most 10 times a second, and a name stays 1 s after its speaker stops, so the text doesn't flicker. With Reduce Motion on, long names are cut instead of scrolling.
 
 ### The buddy: moods
 
@@ -183,7 +228,7 @@ Asleep wins over muted, and muted over music. The eyes stay red in every awake m
 ### Design decisions
 
 - **The type comes from the art.** [Silkscreen](https://github.com/googlefonts/silkscreen), drawn on a 2 × 2 pixel grid so the edges stay crisp on the 2170 × 60 px bar.
-- **One accent colour.** Everything is violet and lavender (`#5A3FB0`, `#B7A3FF`, `#BBAAF5`). Red (`#FF2E3A`) marks only what is live or changing: the clock's seconds, running-app dots, the progress line, the volume bar while it moves, and the buddy's eyes.
+- **One accent colour.** Everything is violet and lavender (`#5A3FB0`, `#B7A3FF`, `#BBAAF5`). Red (`#FF2E3A`) marks only what is live or changing: the clock's seconds, running-app dots, the progress line, the volume bar while it moves, Discord's mic while it is live, the speaking dot, and the buddy's eyes.
 - **No boxes.** No bezels, borders or filled panels around widgets; the glyphs sit on the black bar.
 - **Every icon-only control has a name**, shown in the Touch Bar customization palette and read by VoiceOver.
 - **Cheap animation.** The row is always on screen, so nothing redraws faster than it needs to, and Reduce Motion is respected.
@@ -197,6 +242,8 @@ Asleep wins over muted, and muted over music. The eyes stay red in every awake m
 | Widgets on or off | Preferences › Widgets | `disabledWidgets` |
 | Launcher apps and their order | Manage widgets… › Launcher | `launcherApps` |
 | Spotify album covers (off by default) | Manage widgets… › Now Playing | `spotifyCoversEnabled` |
+| Discord voice status (off by default) | Manage widgets… › Discord › Show voice channel | `discordVoiceStatusEnabled` |
+| Discord client ID and redirect URI | Manage widgets… › Discord | `discordClientID`, `discordRedirectURI` (the sign-in token is in the keychain, not in defaults) |
 | Allow blank Touch Bar | Preferences › General | `allowBlankTouchBar` |
 | Launch at login | Preferences › General | macOS login items (not in defaults) |
 | Cursor support, tracking area | Preferences › Cursor | `mouseSupportEnabled`, `showTrackingArea` |
@@ -210,6 +257,10 @@ Asleep wins over muted, and muted over music. The eyes stay red in every awake m
 | **Esc does nothing** | Allow the app in System Settings › Privacy & Security › Accessibility. After an update, remove it from that list and add it again. |
 | **Now Playing is blank** | It shows only Spotify, and only while a track is playing or paused. If it shows **ALLOW**, tap it and turn on Spotify for Touchbar Customizations in Privacy & Security › Automation. |
 | **Now Playing shows `?` instead of a cover** | Covers are on, but the cover isn't ready yet or couldn't be fetched (no internet, or a firewall blocking `i.scdn.co`). |
+| **Discord shows only its icon** | The mute and deafen buttons appear only during a call. If **Manage widgets… › Discord** says **NEEDS ACCESSIBILITY**, use its button to allow the app. Discord's interface must be in English. |
+| **Discord's mic or headphones are dim** | The app couldn't read that button's label from Discord. A dim button does nothing; it comes back when Discord shows a label it knows. |
+| **Discord isn't on the row** | It is not in the default row. Drag it in with **Customize row…**. If Discord is not installed, the widget takes no room and the pane says **DISCORD NOT FOUND**. |
+| **No voice status** | It shows only in the Full width layout, in a call, with Show voice channel on and the pane saying **CONNECTED**. **WAITING FOR DISCORD** means Discord isn't running or hasn't answered yet. **SIGN-IN FAILED**: check the Client ID, the `http://127.0.0.1` redirect and that Public Client is on, check you are the application's owner or tester, then press **CONNECT** again. |
 | **macOS says the app can't be opened** | See the first-launch table in [Install](#install). On macOS 15 and later, use Open Anyway or the `xattr` command. |
 | **Launch at login doesn't stick** | Approve the app in System Settings › General › Login Items. |
 
@@ -219,7 +270,7 @@ Asleep wins over muted, and muted over music. The eyes stay red in every awake m
 App/                      the app: menu bar, preferences, row controller
 ├── Private/              the only place with private API (DFRFoundation, system-modal row)
 ├── Look/                 palette, pixel font, pixel text and controls
-├── Widgets/              BuiltInWidgets registry; BuiltIn/ holds the six widgets
+├── Widgets/              BuiltInWidgets registry; BuiltIn/ holds the seven widgets
 ├── UI/                   preferences, menus, Touch Bar controllers, English strings
 └── Bundle/               Info.plist, entitlements, assets, Credits.rtf
 Relaunch/                 helper that relaunches the app

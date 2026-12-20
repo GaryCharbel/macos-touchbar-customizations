@@ -77,7 +77,7 @@ final class NowPlayingPreferencesTests: XCTestCase {
 									  openURL: { _ in }, workspaceCenter: NotificationCenter(),
 									  notificationCenter: center, coverFetcher: fetcher,
 									  coversEnabled: { Preferences[.spotifyCoversEnabled] },
-									  launcherAppCount: { 0 })
+									  launcherAppCount: { 0 }, layoutStyle: { .withControlStrip })
 		let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 30), styleMask: [.borderless],
 							  backing: .buffered, defer: true)
 		window.isReleasedWhenClosed = false

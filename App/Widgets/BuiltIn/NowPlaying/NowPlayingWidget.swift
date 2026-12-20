@@ -153,6 +153,8 @@ final class NowPlayingWidget: NSObject, PKWidget {
 	static let height: CGFloat = 30
 	/// The text window in the full-width layout, where there is room.
 	static let wideTextWindow: CGFloat = 260
+	/// Full width while Discord's voice status is on, so the row still fits.
+	static let voiceStatusTextWindow: CGFloat = 152
 	/// Next to the Control Strip (Gary: room for his Launcher apps).
 	static let stripTextWindow: CGFloat = 116
 	/// Next to the Control Strip with 8 or more Launcher apps, so the buddy is never shed.
@@ -183,12 +185,14 @@ final class NowPlayingWidget: NSObject, PKWidget {
 
 	static let automationSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
 
-	/// Full width: 260 pt. Next to the Control Strip: 116 pt, or 100 pt with 8 or more
-	/// Launcher apps (covers on or off; the cover's own 36 pt is added by `width`).
-	static func textWindow(layout: LayoutStyle, launcherApps: Int, coversOn: Bool) -> CGFloat {
+	/// Full width: 260 pt, or 152 pt while Discord's voice status is on. Next to the Control
+	/// Strip: 116 pt, or 100 pt with 8 or more Launcher apps (covers on or off; the cover's
+	/// own 36 pt is added by `width`).
+	static func textWindow(layout: LayoutStyle, launcherApps: Int, coversOn: Bool,
+						   voiceStatusOn: Bool = false) -> CGFloat {
 		switch layout {
 		case .fullWidth:
-			return wideTextWindow
+			return voiceStatusOn ? voiceStatusTextWindow : wideTextWindow
 		case .withControlStrip:
 			return launcherApps >= 8 ? narrowTextWindow : stripTextWindow
 		}
@@ -279,6 +283,7 @@ final class NowPlayingWidget: NSObject, PKWidget {
 	private let coversEnabled: () -> Bool
 	private let launcherAppCount: () -> Int
 	private let layoutStyle: () -> LayoutStyle
+	private let voiceStatusEnabled: () -> Bool
 	private var textWindow: CGFloat
 	private var coversOn: Bool
 	/// Where the text window starts: after the cover while covers are on.
@@ -308,7 +313,8 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		 coverFetcher: CoverFetching = SpotifyArtworkFetcher.shared,
 		 coversEnabled: @escaping () -> Bool = { Preferences[.spotifyCoversEnabled] },
 		 launcherAppCount: @escaping () -> Int = { LauncherStore().apps().filter { $0.url != nil }.count },
-		 layoutStyle: @escaping () -> LayoutStyle = { Preferences[.layoutStyle] }) {
+		 layoutStyle: @escaping () -> LayoutStyle = { Preferences[.layoutStyle] },
+		 voiceStatusEnabled: @escaping () -> Bool = { Preferences[.discordVoiceStatusEnabled] }) {
 		self.source = source
 		self.muteSource = muteSource
 		self.activity = activity
@@ -322,9 +328,11 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		self.coversEnabled = coversEnabled
 		self.launcherAppCount = launcherAppCount
 		self.layoutStyle = layoutStyle
+		self.voiceStatusEnabled = voiceStatusEnabled
 		let coversOn = coversEnabled()
 		self.coversOn = coversOn
-		self.textWindow = NowPlayingWidget.textWindow(layout: layoutStyle(), launcherApps: launcherAppCount(), coversOn: coversOn)
+		self.textWindow = NowPlayingWidget.textWindow(layout: layoutStyle(), launcherApps: launcherAppCount(), coversOn: coversOn,
+													  voiceStatusOn: voiceStatusEnabled())
 		self.titleLabel = PKScrollingLabel(reduceMotion: reduceMotion)
 		self.artistLabel = PKScrollingLabel(reduceMotion: reduceMotion)
 		super.init()
@@ -439,7 +447,8 @@ final class NowPlayingWidget: NSObject, PKWidget {
 	/// on or off.
 	private func settingsDidChange() {
 		coversOn = coversEnabled()
-		textWindow = NowPlayingWidget.textWindow(layout: layoutStyle(), launcherApps: launcherAppCount(), coversOn: coversOn)
+		textWindow = NowPlayingWidget.textWindow(layout: layoutStyle(), launcherApps: launcherAppCount(), coversOn: coversOn,
+												 voiceStatusOn: voiceStatusEnabled())
 		layoutControls()
 		show(state)
 	}
@@ -681,7 +690,8 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		}
 		// Preferences post `.shouldReloadRow` after a layout change (and other changes); the
 		// widget re-reads its settings then, so the layout applies without a new widget.
-		for name in [NSNotification.Name.spotifyCoversDidChange, .launcherAppsDidChange, .shouldReloadRow] {
+		for name in [NSNotification.Name.spotifyCoversDidChange, .launcherAppsDidChange, .shouldReloadRow,
+					 .discordVoiceStatusDidChange] {
 			settingsObservers.append(notificationCenter.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
 				self?.onMain { $0.settingsDidChange() }
 			})

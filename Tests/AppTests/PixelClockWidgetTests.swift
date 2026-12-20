@@ -78,7 +78,8 @@ final class PixelClockWidgetTests: XCTestCase {
 		let view = try XCTUnwrap(widget.view)
 		XCTAssertFalse(view.translatesAutoresizingMaskIntoConstraints)
 		view.layoutSubtreeIfNeeded()
-		XCTAssertEqual(view.fittingSize, NSSize(width: 131, height: 30))
+		// 135 pt: the digits fill x 0-131 and leave a 4 pt right margin.
+		XCTAssertEqual(view.fittingSize, NSSize(width: 135, height: 30))
 		XCTAssertEqual(widget.mainView.frame, NSRect(x: 0, y: 7, width: 93, height: 15))
 		XCTAssertEqual(widget.secondsView.frame, NSRect(x: 97, y: 7, width: 34, height: 10))
 		XCTAssertEqual(widget.mainView.imageScaling, .scaleNone)

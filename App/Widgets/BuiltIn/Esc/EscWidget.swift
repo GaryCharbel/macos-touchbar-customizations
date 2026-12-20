@@ -15,7 +15,7 @@ import PockKit
 /// Esc in the pixel look: lavender Silkscreen caps, near-white while pressed, no key cap behind.
 final class EscButton: NSButton {
 
-	static let size = NSSize(width: 64, height: 30)
+	static let size = NSSize(width: 60, height: 30)
 
 	init(label: String) {
 		super.init(frame: NSRect(origin: .zero, size: EscButton.size))

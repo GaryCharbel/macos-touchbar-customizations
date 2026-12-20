@@ -4,8 +4,11 @@ name: release-please
 # release (v<version>) with a GitHub release when that PR is merged.
 # Versions live in .release-please-manifest.json and project.yml
 # (MARKETING_VERSION, marked x-release-please-version). The changelog is kept
-# by hand, so release-please writes none (skip-changelog); the GitHub release
-# notes are edited before the build is attached.
+# by hand, so release-please writes none (skip-changelog); edit the GitHub
+# release notes after it is created.
+# When a release is created, a macOS job builds the universal, ad-hoc-signed
+# zip from the tag with scripts/build-release.sh and attaches it and
+# SHA256SUMS.txt to the release.
 # Runs only on GaryCharbel/macos-touchbar-customizations, never on a fork or
 # on the development repo.
 #
@@ -13,15 +16,15 @@ name: release-please
 # workflows, so CI (and the required "CI passed" check) would never run on the
 # release PR. Store a fine-grained token with contents and pull-requests write
 # access on this repo as the RELEASE_PLEASE_TOKEN secret; without it the
-# default token is used and the release PR needs CI started by hand.
+# default token is used and the release PR needs CI started by hand (close
+# and reopen the release PR).
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+# Nothing by default; each job asks for what it needs.
+permissions: {}
 
 concurrency:
   group: release-please
@@ -32,10 +35,61 @@ jobs:
     name: Release PR and tag
     if: github.repository == 'GaryCharbel/macos-touchbar-customizations'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - id: release
+        uses: googleapis/release-please-action@v4
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  upload-assets:
+    name: Build and attach the release zip
+    needs: release-please
+    if: github.repository == 'GaryCharbel/macos-touchbar-customizations' && needs.release-please.outputs.release_created == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: write # gh release upload
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          fetch-depth: 0 # build-release.sh checks that HEAD carries the tag
+          persist-credentials: false # the write token is never left in .git/config during the build
+
+      - name: Select Xcode 26.1
+        run: |
+          app=$(ls -d /Applications/Xcode_26.1*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)
+          [ -n "$app" ] || app=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)
+          if [ -n "$app" ]; then
+            sudo xcode-select -s "$app/Contents/Developer"
+          else
+            echo "::warning::No Xcode 26 on this runner; using the default."
+          fi
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build the release zip (scripts/build-release.sh)
+        run: scripts/build-release.sh --out "$RUNNER_TEMP/release"
+
+      - name: Attach the zip and SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          zip="$RUNNER_TEMP/release/TouchbarCustomizations-$version.zip"
+          [ -f "$zip" ] || { echo "::error::$zip was not built"; exit 1; }
+          (cd "$RUNNER_TEMP/release" && shasum -a 256 -c SHA256SUMS.txt)
+          gh release upload "$TAG" "$zip" "$RUNNER_TEMP/release/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY"

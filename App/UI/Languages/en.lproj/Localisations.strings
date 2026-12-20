@@ -15,8 +15,8 @@
 // Widgets
 "menu.widgets" = "Widgets";
 "menu.widgets.manage-widgets" = "Manage widgets…";
-// Customisation
-"menu.customization" = "Customisation";
+// Customization
+"menu.customization" = "Customization";
 "menu.customization.touch-bar" = "Customize Touch Bar…";
 "menu.customization.control-strip" = "Customize Control Strip…";
 // Advanced
@@ -47,7 +47,7 @@
 "preferences.layout.title" = "Layout";
 
 "preferences.double-control.title" = "Switch to default Touch Bar";
-"preferences.double-control.desc" = "Double press `^Control` key to toggle between Touchbar Customizations and System Touch Bar.";
+"preferences.double-control.desc" = "Double press the ^Control key to switch between Touchbar Customizations and the system Touch Bar.";
 "preferences.default-touchbar.shows" = "Default Touch Bar shows:";
 "preferences.default-touchbar.desc" = "To work properly, Touchbar Customizations may override the default Touch Bar preferences.
 You can always configure default settings from System Settings > Keyboard to adapt the Touch Bar to your needs.";
@@ -75,11 +75,12 @@ You can always configure default settings from System Settings > Keyboard to ada
 
 // MARK: Widgets Manager
 "widgets-manager.list.title" = "Widgets Manager";
-"widgets-manager.list.select-widget" = "Select a widget from the list";
+"widgets-manager.list.select-widget" = "Select a widget";
 "widgets-manager.list.did-update" = "%@ is off. Turn it on to change its preferences.";
 "widgets-manager.loading-preferences" = "Loading Preferences…";
 "widgets-manager.list.no-preferences" = "This widget has no preferences";
 "widgets-manager.list.reset-preferences" = "Reset preferences to default values";
+"widgets-manager.list.resetting-preferences" = "Resetting preferences to default values…";
 "widgets-manager.author" = "Author";
 "widgets-manager.version" = "Version";
 "widgets.state.on" = "On";

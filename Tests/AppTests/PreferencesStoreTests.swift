@@ -42,9 +42,20 @@ final class PreferencesStoreTests: XCTestCase {
     func testUnknownStoredLayoutFallsBackToTheDefault() {
         let store = makeIsolatedDefaults(for: self)
         store.set("diagonal", forKey: Preferences.Keys.layoutStyle.rawValue)
-        XCTAssertEqual(Preferences[.layoutStyle] as LayoutStyle, .withControlStrip)
-        store.set("fullWidth", forKey: Preferences.Keys.layoutStyle.rawValue)
         XCTAssertEqual(Preferences[.layoutStyle] as LayoutStyle, .fullWidth)
+    }
+
+    /// Gary, 2026-12-19: a fresh install starts in Full width.
+    func testFreshInstallStartsInFullWidth() {
+        _ = makeIsolatedDefaults(for: self)
+        XCTAssertEqual(Preferences[.layoutStyle] as LayoutStyle, .fullWidth)
+    }
+
+    /// An existing install keeps the layout it chose.
+    func testStoredWithControlStripIsKept() {
+        let store = makeIsolatedDefaults(for: self)
+        store.set(LayoutStyle.withControlStrip.rawValue, forKey: Preferences.Keys.layoutStyle.rawValue)
+        XCTAssertEqual(Preferences[.layoutStyle] as LayoutStyle, .withControlStrip)
     }
 
     func testUnknownStoredPresentationModeFallsBackToTheDefault() {

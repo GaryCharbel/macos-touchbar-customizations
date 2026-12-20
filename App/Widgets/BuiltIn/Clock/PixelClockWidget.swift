@@ -3,9 +3,9 @@
 //  Touchbar Customizations
 //
 //  The MascotClock-style clock: HH:MM in near-white, the seconds in red, in a
-//  fixed 131 x 30 pt item. It ticks once a second, and only while the row can
-//  be seen (`RowActivity`) and the clock is on it (in a window). No animation:
-//  the digits just swap.
+//  fixed 135 x 30 pt item (digits at x 0-131, then a 4 pt right margin). It
+//  ticks once a second, and only while the row can be seen (`RowActivity`) and
+//  the clock is on it (in a window). No animation: the digits just swap.
 //
 
 import AppKit
@@ -14,7 +14,7 @@ import PockKit
 final class PixelClockWidget: NSObject, PKWidget {
 
 	static let identifier: String = BuiltInWidgets.clockIdentifier
-	static let size = NSSize(width: 131, height: 30)
+	static let size = NSSize(width: 135, height: 30)
 	/// Bottom edge of both images. A 15 pt cap can't be centred on a whole point in 30 pt.
 	static let bottom: CGFloat = 7
 	/// Between the minutes image and the seconds image.

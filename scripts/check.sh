@@ -43,11 +43,39 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The one file allowed to use network APIs, and the one host it may name.
-# Renaming the file makes its network code a violation until this constant changes
-# with the maintainer's approval.
-NETWORK_EXCEPTION_FILE=App/Widgets/BuiltIn/NowPlaying/SpotifyArtworkFetcher.swift
-NETWORK_EXCEPTION_HOST=i.scdn.co
+# Files allowed to use network APIs, each with the one host it may name.
+# Renaming a file or adding a row needs the maintainer's approval and the
+# matching change in the project rules, SECURITY.md and the design.
+NETWORK_EXCEPTIONS=(
+  "App/Widgets/BuiltIn/NowPlaying/SpotifyArtworkFetcher.swift|i.scdn.co"
+  "App/Widgets/BuiltIn/Discord/DiscordTokenExchange.swift|discord.com"
+)
+# The one path the Discord token file may request.
+DISCORD_TOKEN_PATH=/api/oauth2/token
+# The one file allowed to open a socket, Unix-domain only.
+LOCAL_IPC_FILE=App/Widgets/BuiltIn/Discord/DiscordIPCClient.swift
+
+is_network_exception() {
+  local entry
+  for entry in "${NETWORK_EXCEPTIONS[@]}"; do
+    [[ "$1" == "${entry%%|*}" ]] && return 0
+  done
+  return 1
+}
+
+check_exception_file() {
+  local file=$1 host=$2 hits rc=0 count
+  [[ -f "$file" ]] || fail "$file not found."
+  hits=$(grep -nE 'https?://' "$file") || rc=$?
+  [[ $rc -le 1 ]] || fail "Could not read $file (grep exit $rc)."
+  [[ -z "$hits" ]] || fail "URL literal in $file (build URLs from the host constant):
+$hits"
+  count=$(grep -oF "\"$host\"" "$file" | wc -l | tr -d ' ')
+  [[ "$count" == 1 ]] || fail "$file must name \"$host\" exactly once (found $count)."
+  hits=$(grep -noE '"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+"' "$file" | grep -vF ":\"$host\"" || true)
+  [[ -z "$hits" ]] || fail "Host-like string literal other than \"$host\" in $file:
+$hits"
+}
 
 # Floors for the test counts: a run that ends early, or silently skips suites, fails
 # instead of passing green. Set a little below today's counts (460 AppTests, 18 PockKit
@@ -56,7 +84,7 @@ MIN_APP_TESTS=450
 MIN_POCKKIT_TESTS=15
 
 network_gate() {
-  step "No network access outside $NETWORK_EXCEPTION_FILE"
+  step "No network access outside the two exception files"
   # Network APIs, URL literals, and URL-based reads: `Data(contentsOf:` and its kin can
   # fetch remote URLs (`contentsOfFile:` reads a local path and is fine).
   # A lexical tripwire, not a proof: it catches the usual spellings, and review covers the rest.
@@ -154,13 +182,13 @@ $yml_bad"
     --exclude=Package.swift --exclude=Package.resolved) || rc=$?
   [[ $rc -le 1 ]] || fail "The network scan of Packages/PockKit failed (grep exit $rc)."
   hits="$app_hits"$'\n'"$kit_hits"
-  # The exception file is checked on its own below. The Apple plist DTD URL is allowed
+  # The exception files are checked on their own below. The Apple plist DTD URL is allowed
   # only in *.plist and *.entitlements, and only if nothing else on the line matches.
   local bad="" line file rest
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
     file=${line%%:*}
-    [[ "$file" == "$NETWORK_EXCEPTION_FILE" ]] && continue
+    is_network_exception "$file" && continue
     if [[ "$file" == *.plist || "$file" == *.entitlements ]]; then
       rest=${line#*:}; rest=${rest#*:}
       rest=${rest//"$dtd"/}
@@ -168,22 +196,43 @@ $yml_bad"
     fi
     bad="$bad$line"$'\n'
   done <<< "$hits"
-  [[ -z "$bad" ]] || fail "Network API or URL outside $NETWORK_EXCEPTION_FILE (the app has one network exception, Spotify album covers):
+  [[ -z "$bad" ]] || fail "Network API or URL outside the two exception files:
 $bad"
-  # The exception file: no URL literals (URLs come from Spotify at run time), the host
-  # literal exactly once, and no other quoted string that looks like a host name.
-  [[ -f "$NETWORK_EXCEPTION_FILE" ]] || fail "$NETWORK_EXCEPTION_FILE not found."
+  local entry
+  for entry in "${NETWORK_EXCEPTIONS[@]}"; do
+    check_exception_file "${entry%%|*}" "${entry#*|}"
+  done
+  # The Discord file: POST to the one token path only.
+  local discord=App/Widgets/BuiltIn/Discord/DiscordTokenExchange.swift
+  [[ "$(grep -oF "\"$DISCORD_TOKEN_PATH\"" "$discord" | wc -l | tr -d ' ')" == 1 ]] \
+    || fail "$discord must name \"$DISCORD_TOKEN_PATH\" exactly once."
+  hits=$(grep -noE '"/[A-Za-z0-9/_-]*"' "$discord" | grep -vF ":\"$DISCORD_TOKEN_PATH\"" || true)
+  [[ -z "$hits" ]] || fail "Path literal other than \"$DISCORD_TOKEN_PATH\" in $discord:
+$hits"
+  hits=$(grep -nE 'httpMethod *= *"' "$discord" | grep -vF '"POST"' || true)
+  [[ -z "$hits" ]] || fail "$discord may only send POST:
+$hits"
+}
+
+socket_gate() {
+  step "Sockets only in $LOCAL_IPC_FILE, Unix-domain only"
+  local sock='(^|[^A-Za-z0-9_.]|Darwin\.|Glibc\.)socket\(|sockaddr_un|AF_UNIX|PF_UNIX|AF_LOCAL'
+  local inet='AF_INET|PF_INET|sockaddr_in|getaddrinfo|gethostbyname|SOCK_DGRAM|NWEndpoint|NWListener'
+  local hits rc=0 dirs=(App)
+  [[ -d Relaunch ]] && dirs+=(Relaunch)
+  hits=$(grep -rnE "$inet" "${dirs[@]}" Packages/PockKit \
+    --exclude-dir=Tests --exclude-dir='*.docc' --exclude-dir=.build --exclude-dir=.swiftpm) || rc=$?
+  [[ $rc -le 1 ]] || fail "The socket scan failed (grep exit $rc)."
+  [[ -z "$hits" ]] || fail "Internet sockets are not allowed anywhere:
+$hits"
   rc=0
-  hits=$(grep -nE 'https?://' "$NETWORK_EXCEPTION_FILE") || rc=$?
-  [[ $rc -le 1 ]] || fail "Could not read $NETWORK_EXCEPTION_FILE (grep exit $rc)."
-  [[ -z "$hits" ]] || fail "URL literal in $NETWORK_EXCEPTION_FILE (URLs must come from Spotify at run time):
+  hits=$(grep -rnE "$sock" "${dirs[@]}" Packages/PockKit \
+    --exclude-dir=Tests --exclude-dir='*.docc' --exclude-dir=.build --exclude-dir=.swiftpm \
+    | grep -vF "$LOCAL_IPC_FILE:") || rc=$?
+  [[ $rc -le 1 ]] || fail "The socket scan failed (exit $rc)."
+  [[ -z "$hits" ]] || fail "Socket code outside $LOCAL_IPC_FILE:
 $hits"
-  local count
-  count=$(grep -oF "\"$NETWORK_EXCEPTION_HOST\"" "$NETWORK_EXCEPTION_FILE" | wc -l | tr -d ' ')
-  [[ "$count" == 1 ]] || fail "$NETWORK_EXCEPTION_FILE must name \"$NETWORK_EXCEPTION_HOST\" exactly once (found $count)."
-  hits=$(grep -noE '"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+"' "$NETWORK_EXCEPTION_FILE" | grep -vF ":\"$NETWORK_EXCEPTION_HOST\"" || true)
-  [[ -z "$hits" ]] || fail "Host-like string literal other than \"$NETWORK_EXCEPTION_HOST\" in $NETWORK_EXCEPTION_FILE:
-$hits"
+  [[ -f "$LOCAL_IPC_FILE" ]] || fail "$LOCAL_IPC_FILE not found."
 }
 
 provenance_gate() {
@@ -229,7 +278,7 @@ $bad" ;;
 }
 
 case "$ONLY" in
-  network) network_gate; printf '\n\033[1;32m✔ Network gate passed\033[0m\n'; exit 0 ;;
+  network) network_gate; socket_gate; printf '\n\033[1;32m✔ Network and socket gates passed\033[0m\n'; exit 0 ;;
   provenance) provenance_gate; printf '\n\033[1;32m✔ Provenance gate passed\033[0m\n'; exit 0 ;;
   attribution) attribution_gate; printf '\n\033[1;32m✔ Attribution gate passed\033[0m\n'; exit 0 ;;
 esac
@@ -239,6 +288,7 @@ command -v xcodegen >/dev/null || fail "xcodegen is not installed. Run: brew ins
 xcodegen generate >/dev/null || fail "xcodegen generate failed."
 
 network_gate
+socket_gate
 
 provenance_gate
 

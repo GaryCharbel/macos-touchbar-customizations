@@ -48,6 +48,7 @@ The pock widgets `dock-widget`, `control-center-widget`, `status-widget` and `we
 - `PKDetailView` and `PKDraggingInfoView` use `PKScrollingLabel` in place of the unlicensed `ScrollingTextView` (`d7241c1`). Default scroll speed 4 became 20 (points per second); `numberOfLoop` was dropped; `setup(string:)` became `text =`; `PKDetailView` reads widths from `stringSize`. The docc symbol list now names `PKScrollingLabel` instead of `ScrollingTextView`.
 - The `PKScrollingLabel` fixes listed above landed in `05ee985` (paused offset, cap-height cache) and `c967f84` (clip to bounds).
 - `PKScreenEdgeBaseController.swift` deleted (unused, 200 lines) and its entry removed from `PockKit.docc/PockKit.md` (`ee0e02b`).
+- `PKWidgetPreference` (`Packages/PockKit/PockKit/Sources/Protocols/PKWidgetPreference.swift`) gains `@objc optional var hasResettableSettings: Bool { get }`, so a preference pane with nothing to reset can hide Manage widgets' reset button; panes that don't implement it keep the button (`28ce330`, 2026-12-20).
 - `Relaunch/main.swift`: the two `NSLog` strings changed from `[Pock][Relaunch]: Pock ...` to `[TBC][Relaunch]: Touchbar Customizations ...` (`ee0e02b`). Nothing else in `Relaunch/` changed.
 
 ## Esc widget moved into the app (Task 5)

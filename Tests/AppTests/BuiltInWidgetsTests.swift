@@ -29,7 +29,7 @@ final class BuiltInWidgetsTests: XCTestCase {
 		XCTAssertFalse(button.isBordered)
 		XCTAssertEqual(button.title, "")
 		XCTAssertEqual(try XCTUnwrap(button.image).size.height, 10)
-		XCTAssertEqual(button.intrinsicContentSize, NSSize(width: 64, height: 30))
+		XCTAssertEqual(button.intrinsicContentSize, NSSize(width: 60, height: 30))
 		XCTAssertEqual(button.accessibilityLabel(), "Esc")
 		XCTAssertEqual(button.accessibilityLabel(), widget.customizationLabel)
 		XCTAssertNotNil(button.target)
@@ -43,12 +43,12 @@ final class BuiltInWidgetsTests: XCTestCase {
 		let rep = try XCTUnwrap(image.representations.first)
 		XCTAssertEqual(rep.pixelsWide % 2, 0)
 		XCTAssertEqual(rep.pixelsWide, Int(image.size.width) * 2)
-		XCTAssertEqual((64 - image.size.width).truncatingRemainder(dividingBy: 2), 0)
+		XCTAssertEqual((60 - image.size.width).truncatingRemainder(dividingBy: 2), 0)
 	}
 
 	func testEscButtonHighlightSwapsImage() throws {
 		let button = try XCTUnwrap(EscWidget().view as? NSButton)
-		button.frame = NSRect(x: 0, y: 0, width: 64, height: 30)
+		button.frame = NSRect(x: 0, y: 0, width: 60, height: 30)
 		XCTAssertTrue(isLavender(sampleEscLeftEdge(of: button)))
 		button.isHighlighted = true
 		XCTAssertTrue(isNearWhite(sampleEscLeftEdge(of: button)))
@@ -58,7 +58,7 @@ final class BuiltInWidgetsTests: XCTestCase {
 
 	func testMouseDelegateIgnoresNonButtonView() throws {
 		let widget = EscWidget()
-		widget.view = NSView(frame: NSRect(x: 0, y: 0, width: 64, height: 30))
+		widget.view = NSView(frame: NSRect(x: 0, y: 0, width: 60, height: 30))
 		let delegate = try XCTUnwrap((widget as AnyObject) as? PKScreenEdgeMouseDelegate)
 		let edge = PKScreenEdgeController(window: nil)
 		let host = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 30))
