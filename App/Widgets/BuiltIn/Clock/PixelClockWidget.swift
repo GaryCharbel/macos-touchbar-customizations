@@ -1,0 +1,233 @@
+//
+//  PixelClockWidget.swift
+//  Touchbar Customizations
+//
+//  The MascotClock-style clock: HH:MM in near-white, the seconds in red, in a
+//  fixed 131 x 30 pt item. It ticks once a second, and only while the row can
+//  be seen (`RowActivity`) and the clock is on it (in a window). No animation:
+//  the digits just swap.
+//
+
+import AppKit
+import PockKit
+
+final class PixelClockWidget: NSObject, PKWidget {
+
+	static let identifier: String = BuiltInWidgets.clockIdentifier
+	static let size = NSSize(width: 131, height: 30)
+	/// Bottom edge of both images. A 15 pt cap can't be centred on a whole point in 30 pt.
+	static let bottom: CGFloat = 7
+	/// Between the minutes image and the seconds image.
+	static let gap: CGFloat = 4
+
+	var customizationLabel: String = "Clock"
+	var view: NSView!
+
+	let mainView = PixelClockWidget.makeImageView()
+	let secondsView = PixelClockWidget.makeImageView()
+
+	/// The one-shot tick timer; nil while the row is inactive or the clock is off it.
+	private(set) var timer: Timer?
+	private(set) var lastMain: String?
+	private(set) var lastSeconds: String?
+
+	private let activity: RowActivity
+	private let now: () -> Date
+	private let calendar: Calendar
+	private let uses24HourProvider: () -> Bool
+	private var uses24Hour: Bool
+	private let notificationCenter: NotificationCenter
+	private var observers: [NSObjectProtocol] = []
+	private var activityObserver: NSObjectProtocol?
+
+	init(activity: RowActivity,
+		 now: @escaping () -> Date = { Date() },
+		 calendar: Calendar = .autoupdatingCurrent,
+		 uses24Hour: @escaping () -> Bool = { ClockFormatter.uses24Hour() },
+		 notificationCenter: NotificationCenter = .default) {
+		self.activity = activity
+		self.now = now
+		self.calendar = calendar
+		self.uses24HourProvider = uses24Hour
+		self.uses24Hour = uses24Hour()
+		self.notificationCenter = notificationCenter
+		super.init()
+		buildView()
+		observe()
+		// Draw once whatever the state, so a cached row never shows an empty clock.
+		redraw()
+		if shouldTick {
+			arm()
+		}
+	}
+
+	required convenience override init() {
+		self.init(activity: .shared)
+	}
+
+	deinit {
+		timer?.invalidate()
+		observers.forEach { notificationCenter.removeObserver($0) }
+		if let activityObserver {
+			activity.notificationCenter.removeObserver(activityObserver)
+		}
+	}
+
+	// MARK: View
+
+	private static func makeImageView() -> NSImageView {
+		let imageView = NSImageView()
+		imageView.imageScaling = .scaleNone
+		imageView.imageAlignment = .alignBottomLeft
+		imageView.imageFrameStyle = .none
+		imageView.isEditable = false
+		return imageView
+	}
+
+	private func buildView() {
+		let container = WindowReportingView(frame: NSRect(origin: .zero, size: PixelClockWidget.size))
+		container.windowDidChange = { [weak self] in
+			self?.activityDidChange()
+		}
+		container.translatesAutoresizingMaskIntoConstraints = false
+		NSLayoutConstraint.activate([
+			container.widthAnchor.constraint(equalToConstant: PixelClockWidget.size.width),
+			container.heightAnchor.constraint(equalToConstant: PixelClockWidget.size.height)
+		])
+		let mainWidth = CGFloat(ClockCells.mainWidth * ClockCells.mainPointsPerPixel)
+		let secondsWidth = CGFloat(ClockCells.secondsWidth * ClockCells.secondsPointsPerPixel)
+		let rows = CGFloat(PixelText.rows)
+		mainView.frame = NSRect(x: 0, y: PixelClockWidget.bottom,
+								width: mainWidth, height: rows * CGFloat(ClockCells.mainPointsPerPixel))
+		secondsView.frame = NSRect(x: mainWidth + PixelClockWidget.gap, y: PixelClockWidget.bottom,
+								   width: secondsWidth, height: rows * CGFloat(ClockCells.secondsPointsPerPixel))
+		container.addSubview(mainView)
+		container.addSubview(secondsView)
+		container.setAccessibilityElement(true)
+		container.setAccessibilityRole(.staticText)
+		container.setAccessibilityLabel(customizationLabel)
+		view = container
+	}
+
+	// MARK: Drawing
+
+	/// Customize snapshots the view; a clock off the row is not ticking, so redraw first.
+	func prepareForCustomization() {
+		redraw()
+	}
+
+	/// Re-renders only the image whose string changed. The 12/24-hour setting is
+	/// re-read whenever the minutes change, in case the system switch posts nothing.
+	private func redraw() {
+		let date = now()
+		var parts = ClockFormatter.parts(for: date, calendar: calendar, uses24Hour: uses24Hour)
+		if parts.main != lastMain {
+			let latest = uses24HourProvider()
+			if latest != uses24Hour {
+				uses24Hour = latest
+				parts = ClockFormatter.parts(for: date, calendar: calendar, uses24Hour: uses24Hour)
+			}
+		}
+		if parts.main != lastMain {
+			lastMain = parts.main
+			mainView.image = ClockCells.mainImage(parts.main)
+		}
+		if parts.seconds != lastSeconds {
+			lastSeconds = parts.seconds
+			secondsView.image = ClockCells.secondsImage(parts.seconds)
+		}
+		view.setAccessibilityValue(parts.main + parts.seconds)
+	}
+
+	// MARK: Timer
+
+	/// Ticks only while the row is active and the clock's view is on it (in a window).
+	private var shouldTick: Bool {
+		activity.isActive && view?.window != nil
+	}
+
+	/// One shot at the next whole second; each tick re-arms from the time at fire.
+	private func arm() {
+		timer?.invalidate()
+		let next = floor(now().timeIntervalSinceReferenceDate) + 1
+		let timer = Timer(fire: Date(timeIntervalSinceReferenceDate: next), interval: 0, repeats: false) { [weak self] _ in
+			self?.tick()
+		}
+		timer.tolerance = 0.1
+		// .common: keep ticking while a menu-bar menu is open.
+		RunLoop.main.add(timer, forMode: .common)
+		self.timer = timer
+	}
+
+	private func stop() {
+		timer?.invalidate()
+		timer = nil
+	}
+
+	private func tick() {
+		redraw()
+		if shouldTick {
+			arm()
+		} else {
+			stop()
+		}
+	}
+
+	// MARK: Observers
+
+	private func observe() {
+		activityObserver = activity.notificationCenter.addObserver(
+			forName: .rowActivityDidChange, object: activity, queue: nil) { [weak self] _ in
+			self?.onMain { $0.activityDidChange() }
+		}
+		let clockChanges: [Notification.Name] = [.NSSystemClockDidChange, .NSSystemTimeZoneDidChange]
+		observers = clockChanges.map { name in
+			notificationCenter.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+				self?.onMain { $0.timeDidChange() }
+			}
+		}
+		observers.append(notificationCenter.addObserver(
+			forName: NSLocale.currentLocaleDidChangeNotification, object: nil, queue: nil) { [weak self] _ in
+			self?.onMain { $0.localeDidChange() }
+		})
+	}
+
+	/// System notifications may arrive on any thread; the views and timer live on main.
+	private func onMain(_ block: @escaping (PixelClockWidget) -> Void) {
+		if Thread.isMainThread {
+			block(self)
+		} else {
+			DispatchQueue.main.async { [weak self] in
+				if let self {
+					block(self)
+				}
+			}
+		}
+	}
+
+	/// The row's activity changed, or the clock entered or left a window.
+	private func activityDidChange() {
+		guard shouldTick else {
+			stop()
+			return
+		}
+		uses24Hour = uses24HourProvider()
+		redraw()
+		arm()
+	}
+
+	/// Clock set or time zone changed (the calendar is `autoupdatingCurrent`): redraw now, re-arm.
+	private func timeDidChange() {
+		stop()
+		redraw()
+		if shouldTick {
+			arm()
+		}
+	}
+
+	private func localeDidChange() {
+		uses24Hour = uses24HourProvider()
+		timeDidChange()
+	}
+
+}

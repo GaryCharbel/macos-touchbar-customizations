@@ -1,0 +1,79 @@
+name: CI
+
+# One macOS job runs scripts/check.sh (the same gates as locally: XcodeGen,
+# no network, no forbidden code, no AI attribution, no tracked secrets, PockKit,
+# AppTests and a universal Release build). `CI passed` is the single check the
+# branch ruleset requires (.github/rulesets/protected-branches.json, applied with
+# scripts/apply-ruleset.sh). Both jobs run only on
+# GaryCharbel/macos-touchbar-customizations; elsewhere (forks) they show as skipped.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Gates, tests and universal build
+    if: github.repository == 'GaryCharbel/macos-touchbar-customizations'
+    runs-on: macos-15 # pinned: macos-latest can move to a new image under the project
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the attribution gate needs history: CHECK_BASE..HEAD, else develop..HEAD, else all of HEAD
+
+      - name: Select Xcode 26.1
+        # The project is developed with Xcode 26.1. Use the newest installed
+        # Xcode_26.1* (not a beta), else the newest Xcode_26*; otherwise keep the
+        # runner's default.
+        run: |
+          app=$(ls -d /Applications/Xcode_26.1*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)
+          [ -n "$app" ] || app=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)
+          if [ -n "$app" ]; then
+            sudo xcode-select -s "$app/Contents/Developer"
+          else
+            echo "::warning::No Xcode 26 on this runner; using the default."
+          fi
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Fetch develop for the attribution gate
+        run: git fetch --no-tags origin develop:refs/remotes/origin/develop || echo "No develop on origin; the gate scans the whole history."
+
+      - name: Gates (scripts/check.sh)
+        env:
+          # PR: its base commit. Push: the commit before the push, unless the branch is new
+          # (all zeros) or it is empty; then check.sh falls back to develop..HEAD, or to
+          # the whole history when there is no develop.
+          CHECK_BASE: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || '' }}
+        run: scripts/check.sh
+
+  # The single check a ruleset requires. Green only if `check` passed.
+  required:
+    name: CI passed
+    if: always() && github.repository == 'GaryCharbel/macos-touchbar-customizations'
+    needs: [check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate
+        run: |
+          {
+            echo "## CI result"
+            echo "| Job | Result |"
+            echo "|---|---|"
+            echo "| Gates, tests and universal build | ${{ needs.check.result }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ needs.check.result }}" != "success" ]; then
+            echo "❌ FAIL: one or more required checks did not pass" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "✅ PASS: all required checks passed" >> "$GITHUB_STEP_SUMMARY"

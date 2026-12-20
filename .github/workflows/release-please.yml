@@ -1,0 +1,41 @@
+name: release-please
+
+# Opens and updates the release PR on main of the public repo, and tags the
+# release (v<version>) with a GitHub release when that PR is merged.
+# Versions live in .release-please-manifest.json and project.yml
+# (MARKETING_VERSION, marked x-release-please-version). The changelog is kept
+# by hand, so release-please writes none (skip-changelog); the GitHub release
+# notes are edited before the build is attached.
+# Runs only on GaryCharbel/macos-touchbar-customizations, never on a fork or
+# on the development repo.
+#
+# Token: pull requests opened with the default GITHUB_TOKEN do not start other
+# workflows, so CI (and the required "CI passed" check) would never run on the
+# release PR. Store a fine-grained token with contents and pull-requests write
+# access on this repo as the RELEASE_PLEASE_TOKEN secret; without it the
+# default token is used and the release PR needs CI started by hand.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release PR and tag
+    if: github.repository == 'GaryCharbel/macos-touchbar-customizations'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          target-branch: main
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

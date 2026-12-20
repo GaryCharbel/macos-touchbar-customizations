@@ -1,0 +1,80 @@
+name: Bug report
+description: Something on the Touch Bar or in the app does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Security problems go through the Security tab
+        (Report a vulnerability), not here.
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Menu bar icon › About Touchbar Customizations.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "15.6"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac model
+      description: Apple menu › About This Mac.
+      placeholder: "MacBook Pro (13-inch, 2018), Intel"
+    validations:
+      required: true
+  - type: dropdown
+    id: layout
+    attributes:
+      label: Layout
+      options:
+        - With Control Strip
+        - Full width
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: widget
+    attributes:
+      label: Widget
+      multiple: true
+      options:
+        - Esc
+        - Launcher
+        - Clock
+        - Buddy
+        - Now Playing
+        - Volume
+        - The row or the Control Strip button
+        - Preferences or menus
+        - Other
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: A Touch Bar screenshot helps (Shift-Command-6). For a crash, attach the report from Console › Crash Reports.
+    validations:
+      required: true

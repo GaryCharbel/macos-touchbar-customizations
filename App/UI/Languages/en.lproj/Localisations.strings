@@ -1,0 +1,111 @@
+/*
+ 
+  English.strings
+  Touchbar Customizations
+
+  Created by Pierluigi Galdi on 12/03/21.
+  
+*/
+
+// MARK: MainBarMenu
+// General
+"menu.general" = "General";
+"menu.about" = "About Touchbar Customizations";
+"menu.preferences" = "Preferences…";
+// Widgets
+"menu.widgets" = "Widgets";
+"menu.widgets.manage-widgets" = "Manage widgets…";
+// Customisation
+"menu.customization" = "Customisation";
+"menu.customization.touch-bar" = "Customize Touch Bar…";
+"menu.customization.control-strip" = "Customize Control Strip…";
+// Advanced
+"menu.advanced" = "Row";
+"menu.advanced.reload_app" = "Reload Touchbar Customizations…";
+"menu.advanced.relaunch_app" = "Relaunch Touchbar Customizations…";
+"menu.advanced.reload_touchbar" = "Reload Control Strip…";
+"menu.advanced.relaunch_touchbar" = "Relaunch Touch Bar…";
+"menu.advanced.show_debug_console" = "Show debug console…";
+"menu.debug-console" = "Debug console…";
+// Quit
+"menu.goodbye" = "Goodbye";
+"menu.quit" = "Quit Touchbar Customizations";
+
+// MARK: Preferences
+"preferences.window.title" = "Preferences";
+"preferences.tabs.general" = "General";
+"preferences.tabs.widgets" = "Widgets";
+"preferences.tabs.cursor" = "Cursor";
+
+"preferences.general.title" = "General";
+"preferences.general.allow-blank-touchbar.title" = "Allow blank Touch Bar";
+"preferences.general.allow-blank-touchbar.desc" = "If enabled, you can turn the Touch Bar completely off just by removing any added widgets.";
+"preferences.general.launch-at-login" = "Launch at login";
+"preferences.general.launch-at-login.approval" = "Approve it in System Settings > General > Login Items (click here to open).";
+"preferences.general.launch-at-login.failed" = "Could not change the login item.";
+
+"preferences.layout.title" = "Layout";
+
+"preferences.double-control.title" = "Switch to default Touch Bar";
+"preferences.double-control.desc" = "Double press `^Control` key to toggle between Touchbar Customizations and System Touch Bar.";
+"preferences.default-touchbar.shows" = "Default Touch Bar shows:";
+"preferences.default-touchbar.desc" = "To work properly, Touchbar Customizations may override the default Touch Bar preferences.
+You can always configure default settings from System Settings > Keyboard to adapt the Touch Bar to your needs.";
+
+"preferences.widgets.title" = "Widgets";
+"preferences.widgets.customize-row" = "Customize row…";
+
+"preferences.cursor-options.title" = "Cursor options";
+"preferences.cursor-options.enable-mouse-support" = "Enable cursor support";
+"preferences.cursor-options.show-tracking-area" = "Show tracking area";
+
+// MARK: Layout Style
+"layout-style.show-control-strip" = "With Control Strip";
+"layout-style.full-width" = "Full width";
+
+// MARK: Presentation Mode
+"presentation-mode.app" = "App";
+"presentation-mode.app-with-control-strip" = "App with Control Strip";
+"presentation-mode.full-control-strip" = "Full Control Strip";
+"presentation-mode.function-keys" = "Function Keys (Fn)";
+"presentation-mode.workflows" = "Workflows";
+"presentation-mode.workflows-with-control-strip" = "Workflow with Control Strip";
+"presentation-mode.spaces" = "Spaces";
+"presentation-mode.spaces-with-control-strip" = "Spaces with Control Strip";
+
+// MARK: Widgets Manager
+"widgets-manager.list.title" = "Widgets Manager";
+"widgets-manager.list.select-widget" = "Select a widget from the list";
+"widgets-manager.list.did-update" = "%@ is off. Turn it on to change its preferences.";
+"widgets-manager.loading-preferences" = "Loading Preferences…";
+"widgets-manager.list.no-preferences" = "This widget has no preferences";
+"widgets-manager.list.reset-preferences" = "Reset preferences to default values";
+"widgets-manager.author" = "Author";
+"widgets-manager.version" = "Version";
+"widgets.state.on" = "On";
+"widgets.state.off" = "Off";
+
+// MARK: Empty row
+"empty-row.message" = "No widgets on the row";
+"empty-row.customize" = "Customize ›";
+"empty-row.customize.label" = "Customize row";
+"empty-row.buddy.label" = "Buddy";
+
+// MARK: Actions
+"general.action.cancel" = "Cancel";
+"general.action.reload" = "Reload";
+
+// MARK: Debug console
+"debug.console.floating-window" = "Floating window";
+"debug.console.scroll-automatically" = "Scroll automatically";
+"debug.console.clear-console" = "Clear console";
+"debug.console.title" = "Debug console";
+"debug.console.float" = "Float";
+"debug.console.scroll" = "Scroll";
+"debug.console.clear" = "Clear";
+"debug.console.show-on-launch" = "Show on launch";
+"debug.console.filter" = "Filter";
+"debug.console.clear-filter" = "Clear filter";
+"debug.console.reload-widgets" = "Reload widgets";
+"debug.console.toggle-touch-bar" = "Toggle Touch Bar";
+"debug.console.relaunch" = "Relaunch";

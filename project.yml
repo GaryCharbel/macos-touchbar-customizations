@@ -1,0 +1,132 @@
+name: TouchbarCustomizations
+
+options:
+  bundleIdPrefix: com.garycharbel
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    SWIFT_VERSION: "5.0"
+    ARCHS: "x86_64 arm64"
+    MARKETING_VERSION: "0.1.0" # x-release-please-version
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+
+packages:
+  PockKit:
+    path: Packages/PockKit
+  # Versions are pinned exactly: the generated project (and its
+  # Package.resolved) is not committed, so pins live here.
+  Magnet:
+    url: https://github.com/Clipy/Magnet
+    exactVersion: 3.5.0
+  # Magnet's dependency; listed only to pin it (no target links it).
+  Sauce:
+    url: https://github.com/Clipy/Sauce
+    exactVersion: 2.5.2
+  TinyConstraints:
+    url: https://github.com/roberthein/TinyConstraints
+    exactVersion: 4.0.2
+
+targets:
+  TouchbarCustomizations:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+      - path: ThirdParty/silkscreen/Silkscreen-Regular.ttf
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: Fonts
+      - path: ThirdParty/silkscreen/Silkscreen-Bold.ttf
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: Fonts
+      - path: ThirdParty/silkscreen/OFL.txt
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: Fonts
+    settings:
+      base:
+        PRODUCT_NAME: "Touchbar Customizations"
+        PRODUCT_MODULE_NAME: TouchbarCustomizations
+        EXECUTABLE_NAME: TouchbarCustomizations
+        PRODUCT_BUNDLE_IDENTIFIER: com.garycharbel.touchbar-customizations
+        INFOPLIST_FILE: App/Bundle/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: App/Bundle/TouchbarCustomizations.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        SWIFT_OBJC_BRIDGING_HEADER: App/Private/Bridging-Header.h
+        OTHER_LDFLAGS: "$(inherited) -F/System/Library/PrivateFrameworks -framework DFRFoundation"
+        SYSTEM_FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SYSTEM_LIBRARY_DIR)/PrivateFrameworks"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+      configs:
+        # Release builds carry no debugging entitlement (get-task-allow).
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+    dependencies:
+      - package: PockKit
+      - package: Magnet
+      - package: TinyConstraints
+      - target: Relaunch
+        embed: true
+        codeSign: false
+        copy:
+          destination: resources
+    scheme:
+      testTargets: []
+
+  Relaunch:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Relaunch
+    settings:
+      base:
+        PRODUCT_NAME: Relaunch
+        PRODUCT_BUNDLE_IDENTIFIER: com.garycharbel.touchbar-customizations.relaunch
+        # No entitlements: the helper force-quits the app, waits for it to exit and opens it
+        # again, so it runs under the full hardened runtime.
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+      configs:
+        # Release builds carry no debugging entitlement (get-task-allow).
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+
+  AppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/AppTests
+    dependencies:
+      - target: TouchbarCustomizations
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.garycharbel.touchbar-customizations.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Touchbar Customizations.app/Contents/MacOS/TouchbarCustomizations"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  AppTests:
+    build:
+      targets:
+        AppTests: [test]
+        TouchbarCustomizations: [test]
+    test:
+      config: Debug
+      targets:
+        - AppTests

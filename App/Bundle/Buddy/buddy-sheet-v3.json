@@ -1,0 +1,306 @@
+{
+  "drawSizePt" : {
+    "h" : 30,
+    "w" : 60
+  },
+  "frameSize" : {
+    "h" : 15,
+    "w" : 30
+  },
+  "image" : "buddy-atlas-v3.png",
+  "interpolation" : "none",
+  "moods" : [
+    {
+      "frames" : [
+        {
+          "durationMs" : 1200,
+          "index" : 0,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 0,
+            "y" : 0
+          }
+        },
+        {
+          "durationMs" : 800,
+          "index" : 1,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 30,
+            "y" : 0
+          }
+        }
+      ],
+      "loop" : true,
+      "name" : "idle",
+      "note" : "Breathing bob, 1 logical px (2 pt). Default state.",
+      "reduceMotion" : {
+        "frame" : 0,
+        "mood" : "idle"
+      }
+    },
+    {
+      "frames" : [
+        {
+          "durationMs" : 60,
+          "index" : 0,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 0,
+            "y" : 15
+          }
+        },
+        {
+          "durationMs" : 90,
+          "index" : 1,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 30,
+            "y" : 15
+          }
+        },
+        {
+          "durationMs" : 60,
+          "index" : 2,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 60,
+            "y" : 15
+          }
+        }
+      ],
+      "loop" : false,
+      "name" : "blink",
+      "note" : "One-shot, inserted into idle every 4-7 s (random, seeded). Skipped under Reduce Motion.",
+      "reduceMotion" : {
+        "frame" : 0,
+        "mood" : "idle"
+      }
+    },
+    {
+      "frames" : [
+        {
+          "durationMs" : 120,
+          "index" : 0,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 0,
+            "y" : 30
+          }
+        },
+        {
+          "durationMs" : 160,
+          "index" : 1,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 30,
+            "y" : 30
+          }
+        },
+        {
+          "durationMs" : 120,
+          "index" : 2,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 60,
+            "y" : 30
+          }
+        },
+        {
+          "durationMs" : 0,
+          "index" : 3,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 90,
+            "y" : 30
+          }
+        }
+      ],
+      "loop" : false,
+      "name" : "music",
+      "note" : "One-shot hop (frames 0-2) on each track change, then hold restFrame 3 (listening) while audio plays. No loop.",
+      "reduceMotion" : {
+        "frame" : 1,
+        "mood" : "music"
+      },
+      "restFrame" : 3,
+      "trigger" : "trackChange"
+    },
+    {
+      "frames" : [
+        {
+          "durationMs" : 0,
+          "index" : 0,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 0,
+            "y" : 45
+          }
+        }
+      ],
+      "loop" : false,
+      "name" : "muted",
+      "note" : "Static. Zipped mouth, no glow.",
+      "reduceMotion" : {
+        "frame" : 0,
+        "mood" : "muted"
+      }
+    },
+    {
+      "frames" : [
+        {
+          "durationMs" : 800,
+          "index" : 0,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 0,
+            "y" : 60
+          }
+        },
+        {
+          "durationMs" : 800,
+          "index" : 1,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 30,
+            "y" : 60
+          }
+        },
+        {
+          "durationMs" : 800,
+          "index" : 2,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 60,
+            "y" : 60
+          }
+        }
+      ],
+      "loop" : true,
+      "name" : "sleep",
+      "note" : "Slow breathing, z drifts up and grows.",
+      "reduceMotion" : {
+        "frame" : 0,
+        "mood" : "sleep"
+      }
+    },
+    {
+      "frames" : [
+        {
+          "durationMs" : 120,
+          "index" : 0,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 0,
+            "y" : 75
+          }
+        },
+        {
+          "durationMs" : 240,
+          "index" : 1,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 30,
+            "y" : 75
+          }
+        },
+        {
+          "durationMs" : 400,
+          "index" : 2,
+          "rect" : {
+            "h" : 15,
+            "w" : 30,
+            "x" : 60,
+            "y" : 75
+          }
+        }
+      ],
+      "loop" : false,
+      "name" : "happy",
+      "note" : "One-shot hop (e.g. a launch or track change), then back to idle.",
+      "reduceMotion" : {
+        "frame" : 2,
+        "mood" : "happy"
+      }
+    }
+  ],
+  "palette" : [
+    {
+      "hex" : "#e8b23e",
+      "key" : "C"
+    },
+    {
+      "hex" : "#ff2e3a",
+      "key" : "E"
+    },
+    {
+      "hex" : "#b7a3ff",
+      "key" : "F"
+    },
+    {
+      "hex" : "#2fd37f",
+      "key" : "G"
+    },
+    {
+      "hex" : "#5a3fb0",
+      "key" : "H"
+    },
+    {
+      "hex" : "#140a2a",
+      "key" : "K"
+    },
+    {
+      "hex" : "#2a0c26",
+      "key" : "M"
+    },
+    {
+      "hex" : "#e07a9a",
+      "key" : "P"
+    },
+    {
+      "hex" : "#f4f0ff",
+      "key" : "T"
+    },
+    {
+      "hex" : "#ffe3e6",
+      "key" : "W"
+    },
+    {
+      "hex" : "#bbaaf5",
+      "key" : "Z"
+    },
+    {
+      "hex" : "#a8741f",
+      "key" : "c"
+    },
+    {
+      "hex" : "#ff8a93",
+      "key" : "e"
+    },
+    {
+      "hex" : "#8c76e6",
+      "key" : "f"
+    },
+    {
+      "hex" : "#3a2780",
+      "key" : "h"
+    }
+  ],
+  "units" : "rects in atlas pixels; 1 atlas pixel = 1 logical pixel = 2 pt (4 device px on the Touch Bar)",
+  "version" : 3
+}
