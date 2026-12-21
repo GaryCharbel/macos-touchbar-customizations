@@ -14,6 +14,9 @@ final class RecordingSystemModalPresenter: SystemModalPresenting {
 	private(set) var dismissed = 0
 	private(set) var minimized = 0
 	private(set) var presentationModeWrites: [PresentationMode] = []
+	/// Stands in for the agent's PresentationModeGlobal; each write updates it.
+	var currentMode: PresentationMode = .appWithControlStrip
+	var currentPresentationMode: PresentationMode { currentMode }
 
 	var totalCalls: Int { presented + dismissed + minimized + presentationModeWrites.count }
 
@@ -22,6 +25,7 @@ final class RecordingSystemModalPresenter: SystemModalPresenting {
 	func minimize(_ touchBar: NSTouchBar?) { minimized += 1 }
 	func setPresentationMode(to mode: PresentationMode) -> Bool {
 		presentationModeWrites.append(mode)
+		currentMode = mode
 		return true
 	}
 }

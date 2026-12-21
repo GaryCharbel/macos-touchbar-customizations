@@ -49,9 +49,8 @@ internal class AppController: NSResponder {
 			if Preferences[.showDebugConsoleOnLaunch] {
 				showDebugConsole()
 			}
-			if Preferences[.userDefinedPresentationMode] as PresentationMode == .undefined {
-				Preferences[.userDefinedPresentationMode] = TouchBarHelper.currentPresentationMode.rawValue
-			}
+			// Records the user's mode; a mode left by a killed run is not taken for it (#15).
+			_ = PresentationModeRecovery.resolveAtLaunch(currentMode: TouchBarHelper.currentPresentationMode)
 			TouchBarHelper.swizzleFunctions()
 			registerDoubleControlHotKey()
 			startListeningForScreenLockNotifications()
@@ -221,6 +220,10 @@ internal class AppController: NSResponder {
 	/// hides the Control Strip, so the undim swizzle presents later instead.
 	internal func prepareTouchBarAtLaunch(dfrStatus: () -> UInt32? = { PrivateAPI.touchBarStatus }) {
 		guard TouchBarPresentationGate.canPresent(dfrStatus: dfrStatus()) else {
+			// Not presenting yet: a mode left by a killed run would hide the Control Strip until then.
+			if PresentationModeRecovery.savedOriginal != nil {
+				PresentationModeRecovery.restore()
+			}
 			return
 		}
 		prepareTouchBar()

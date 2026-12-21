@@ -1,10 +1,10 @@
-// swift-tools-version:5.0
+// swift-tools-version:5.7
 import PackageDescription
 
 let package = Package(
     name: "PockKit",
     platforms: [
-        .macOS(.v10_14)
+        .macOS(.v13)
     ],
     products: [
         .library(name: "PockKit", targets: ["PockKit"])

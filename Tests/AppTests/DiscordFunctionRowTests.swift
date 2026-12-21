@@ -111,6 +111,41 @@ final class DiscordFunctionRowTests: XCTestCase {
 		XCTAssertEqual(row.state.mic, .muted)
 	}
 
+	/// Discord launching or `isOnRow` turning true while the row is inactive reads nothing;
+	/// becoming active does exactly one read.
+	func testLaunchOrOnRowChangeWhileInactiveReadsNothing() {
+		setActive(false)
+		reader.rows[pid] = inCallMuteOn
+		let row = makeRow(onRow: false)
+		processes.launch(pid)
+		settle()
+		XCTAssertEqual(reader.readCount, 0, "off the row: nothing")
+		row.isOnRow = true
+		settle()
+		scheduler.advance(by: 2_000)
+		XCTAssertEqual(reader.readCount, 0, "on the row but inactive: nothing")
+
+		setActive(true)
+		settle()
+		XCTAssertEqual(reader.readCount, 1, "activation does one read")
+		XCTAssertEqual(row.state.mic, .live)
+	}
+
+	/// A read already scheduled when the row goes inactive is cancelled.
+	func testGoingInactiveCancelsAPendingRead() {
+		_ = makeRunningRow(labels: inCallMuteOn)
+		let reads = reader.readCount
+		reader.emit(pid: pid, role: "AXButton")
+		setActive(false)
+		settle()
+		scheduler.advance(by: 2_000)
+		XCTAssertEqual(reader.readCount, reads, "the pending read did not run")
+
+		setActive(true)
+		settle()
+		XCTAssertEqual(reader.readCount, reads + 1, "activation does one read")
+	}
+
 	func testLaunchOrQuitTellsTheOwner() {
 		let row = makeRunningRow(labels: inCallMuteOn)
 		var told = 0
@@ -190,6 +225,7 @@ final class DiscordFunctionRowTests: XCTestCase {
 	}
 
 	func testStartsWhenDiscordLaunches() {
+		setActive(true)
 		let row = makeRow()
 		reader.rows[pid] = inCallMuteOn
 		processes.launch(pid)
@@ -298,6 +334,25 @@ final class DiscordFunctionRowTests: XCTestCase {
 		XCTAssertEqual(row.state, .notInCall)
 	}
 
+	/// The grace running out while the row is inactive reads nothing; the activation read
+	/// then settles to not-in-call.
+	func testGraceElapsingWhileInactiveReadsNothing() {
+		let row = makeRunningRow(labels: inCallMuteOn)
+		reader.rows[pid] = []
+		reader.emit(pid: pid, role: "AXButton")
+		settle()
+		XCTAssertEqual(row.state, .unknown)
+		setActive(false)
+		let reads = reader.readCount
+		scheduler.advance(by: DiscordFunctionRow.missingRowGraceMs)
+		XCTAssertEqual(reader.readCount, reads, "no grace re-read while inactive")
+
+		setActive(true)
+		settle()
+		XCTAssertEqual(reader.readCount, reads + 1, "activation does one read")
+		XCTAssertEqual(row.state, .notInCall)
+	}
+
 	func testRowReturningDuringGraceKeepsTheCall() {
 		let row = makeRunningRow(labels: inCallMuteOn)
 		reader.rows[pid] = []
@@ -372,6 +427,7 @@ final class DiscordFunctionRowTests: XCTestCase {
 
 	/// Discord can run as two processes; the one with a readable row wins.
 	func testReadsTheProcessThatHasTheRow() {
+		setActive(true)
 		reader.rows[1] = []
 		reader.rows[2] = inCallMuted
 		processes.pids = [1, 2]

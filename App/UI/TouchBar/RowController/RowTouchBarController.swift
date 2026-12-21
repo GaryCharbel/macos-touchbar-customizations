@@ -80,6 +80,7 @@ internal class RowTouchBarController: PKTouchBarMouseController {
 		}
 		isVisible = true
 		PrivateAPI.presentSystemModal(touchBar, placement: placement, systemTrayItemIdentifier: nil)
+		PresentationModeRecovery.willChange(from: PrivateAPI.presenter.currentPresentationMode, to: presentationMode)
 		TouchBarHelper.setPresentationMode(to: presentationMode)
 		checkForBlankTouchBar()
 		// The customization flow presents and minimizes the row without going through AppController,
@@ -98,7 +99,7 @@ internal class RowTouchBarController: PKTouchBarMouseController {
 		guard isVisible else {
 			return
 		}
-		TouchBarHelper.setPresentationMode(to: Preferences[.userDefinedPresentationMode] as PresentationMode)
+		PresentationModeRecovery.restore()
 		super.dismiss()
 	}
 	

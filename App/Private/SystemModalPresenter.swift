@@ -16,6 +16,8 @@ protocol SystemModalPresenting: AnyObject {
 	func minimize(_ touchBar: NSTouchBar?)
 	@discardableResult
 	func setPresentationMode(to mode: PresentationMode) -> Bool
+	/// The system's current mode (`.undefined` when it is not read, as under XCTest).
+	var currentPresentationMode: PresentationMode { get }
 }
 
 /// The real thing: talks to the Touch Bar server.
@@ -53,6 +55,10 @@ final class SystemModalPresenter: SystemModalPresenting {
 	func setPresentationMode(to mode: PresentationMode) -> Bool {
 		return TouchBarHelper.writePresentationMode(to: mode)
 	}
+
+	var currentPresentationMode: PresentationMode {
+		return TouchBarHelper.currentPresentationMode
+	}
 }
 
 /// Used under XCTest unless a test installs its own: does nothing, so no test can reach the real bar.
@@ -61,6 +67,7 @@ final class InertSystemModalPresenter: SystemModalPresenting {
 	func dismiss(_ touchBar: NSTouchBar?) {}
 	func minimize(_ touchBar: NSTouchBar?) {}
 	func setPresentationMode(to mode: PresentationMode) -> Bool { return false }
+	var currentPresentationMode: PresentationMode { return .undefined }
 }
 
 /// Whether the row may be presented now. DFRFoundation's status word has bit 0x4 set while the

@@ -53,6 +53,8 @@ internal struct Preferences {
 		case mouseSupportEnabled
 		case showTrackingArea
 		case userDefinedPresentationMode
+		/// The system Touch Bar mode the row replaced, kept until it is put back (#15).
+		case presentationModeToRestore
         case showDebugConsoleOnLaunch
 		case disabledWidgets
 		case launcherApps
@@ -103,7 +105,7 @@ internal struct Preferences {
                     return true as! T
                 case .showTrackingArea:
                     return false as! T
-                case .userDefinedPresentationMode:
+                case .userDefinedPresentationMode, .presentationModeToRestore:
                     return PresentationMode.undefined as! T
                 case .showDebugConsoleOnLaunch, .spotifyCoversEnabled, .discordVoiceStatusEnabled:
                     return false as! T

@@ -56,9 +56,16 @@ private final class CountingAppleEventSender: AppleEventSending {
 	private var _requests = 0
 	var events: Int { lock.lock(); defer { lock.unlock() }; return _events }
 	var permissionRequests: Int { lock.lock(); defer { lock.unlock() }; return _requests }
+	/// Fulfilled on every event, so a test can wait for the first one.
+	let eventSent: XCTestExpectation = {
+		let e = XCTestExpectation(description: "an Apple event was sent")
+		e.assertForOverFulfill = false
+		return e
+	}()
 
 	func send(_ event: NSAppleEventDescriptor, timeout: TimeInterval) throws -> NSAppleEventDescriptor {
 		lock.lock(); _events += 1; lock.unlock()
+		eventSent.fulfill()
 		return NSAppleEventDescriptor(enumCode: SpotifyAppleEvents.Codes.stopped)
 	}
 
@@ -599,7 +606,9 @@ final class NowPlayingWidgetTests: XCTestCase {
 		XCTAssertEqual(sender.permissionRequests, 0)
 		putOnScreen(widget)
 		XCTAssertTrue(spotify.isStarted)
-		spotify.waitForQueue()
+		// A refresh takes two queue hops (claim, then read), so one queue drain can return
+		// before the read runs. Wait for the event itself.
+		wait(for: [sender.eventSent], timeout: 10)
 		XCTAssertGreaterThan(sender.events, 0)
 		widget.view.removeFromSuperview()
 		XCTAssertFalse(spotify.isStarted)

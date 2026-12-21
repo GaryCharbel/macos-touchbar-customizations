@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Local guard (in addition to the GitHub ruleset): blocks direct pushes
 # to main/develop and runs the CI gates
-# before branch pushes (scripts/check.sh --fast). Changes reach main/develop
+# before branch pushes (scripts/check.sh --fast), then the public-mirror leak
+# scan (scripts/pre-push-mirror-scan.sh). Changes reach main/develop
 # only via reviewed PRs.
 set -euo pipefail
 
@@ -39,4 +40,6 @@ top="$(git rev-parse --show-toplevel)"
 # current directory as a normal checkout (git lists them itself).
 # shellcheck disable=SC2046
 unset $(git rev-parse --local-env-vars)
-exec "$top/scripts/check.sh" --fast
+"$top/scripts/check.sh" --fast
+# Then the public-mirror leak scan (skips with a warning without the words file).
+exec "$top/scripts/pre-push-mirror-scan.sh"
