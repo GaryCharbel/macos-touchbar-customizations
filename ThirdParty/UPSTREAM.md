@@ -49,6 +49,7 @@ The pock widgets `dock-widget`, `control-center-widget`, `status-widget` and `we
 - The `PKScrollingLabel` fixes listed above landed in `05ee985` (paused offset, cap-height cache) and `c967f84` (clip to bounds).
 - `PKScreenEdgeBaseController.swift` deleted (unused, 200 lines) and its entry removed from `PockKit.docc/PockKit.md` (`ee0e02b`).
 - `PKWidgetPreference` (`Packages/PockKit/PockKit/Sources/Protocols/PKWidgetPreference.swift`) gains `@objc optional var hasResettableSettings: Bool { get }`, so a preference pane with nothing to reset can hide Manage widgets' reset button; panes that don't implement it keep the button (`28ce330`, 2026-12-20).
+- `Packages/PockKit/Package.swift`: platform raised from `.macOS(.v10_14)` to `.macOS(.v13)` to match the app's deployment target, with `swift-tools-version` raised from 5.0 to 5.7 because `.v13` needs it (issue #12, 2026-12-21). No `#available` checks in the sources were affected.
 - `Relaunch/main.swift`: the two `NSLog` strings changed from `[Pock][Relaunch]: Pock ...` to `[TBC][Relaunch]: Touchbar Customizations ...` (`ee0e02b`). Nothing else in `Relaunch/` changed.
 
 ## Esc widget moved into the app (Task 5)

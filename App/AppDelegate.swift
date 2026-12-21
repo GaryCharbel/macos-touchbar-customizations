@@ -20,6 +20,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 	private var preferencesMenuItem: NSMenuBadgeItem!
 	private var manageWidgetsMenuItem: NSMenuBadgeItem!
 
+	/// `kill` (SIGTERM), SIGINT and SIGHUP quit normally, so the Touch Bar mode is restored (#15).
+	private var terminationSignalHandler: TerminationSignalHandler?
+
 	/// `true` when the app is the host of an XCTest run (no Touch Bar, no menu bar item)
 	static var isRunningTests: Bool {
 		return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -37,8 +40,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 		Roger.allowedLevels = []
 		#endif
 		
+		terminationSignalHandler = TerminationSignalHandler(signals: [SIGTERM, SIGINT, SIGHUP]) {
+			NSApp.terminate(nil)
+		}
+
 		/// Add main bar menu item
 		addMainBarItem()
+
+		/// A row an earlier build saved empty gets the defaults, once (#14)
+		SavedRowMigration.run(in: Preferences.store)
 
 		/// Load installed widgets and prepare touch bar
 		AppController.shared.reloadWidgets {

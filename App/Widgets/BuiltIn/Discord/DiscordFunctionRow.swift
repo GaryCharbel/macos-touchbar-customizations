@@ -276,6 +276,11 @@ final class DiscordFunctionRow {
 	private func activityChanged() {
 		if activity.isActive {
 			attachIfTrusted()
+		} else {
+			pendingRead?.cancel()
+			pendingRead = nil
+			// A read already in flight must not land.
+			generation += 1
 		}
 		updatePolling()
 	}
@@ -344,7 +349,8 @@ final class DiscordFunctionRow {
 	/// Coalesces requests into one read, at least `minReadGapMs` after the last read
 	/// (trailing edge: a burst inside the gap becomes one read once the gap has passed).
 	private func scheduleRead() {
-		guard pendingRead == nil else {
+		// Nothing is read while the row is hidden or the screen is locked.
+		guard activity.isActive, pendingRead == nil else {
 			return
 		}
 		let delay = lastReadMs.map { max(0, $0 + Self.minReadGapMs - nowMs) } ?? 0
@@ -402,7 +408,11 @@ final class DiscordFunctionRow {
 				grace = scheduler.after(Self.missingRowGraceMs) { [weak self] in
 					self?.grace = nil
 					self?.graceElapsed = true
-					self?.read()
+					// While the row is inactive nothing is read; the activation read
+					// settles the state with the grace already elapsed.
+					if self?.activity.isActive == true {
+						self?.read()
+					}
 				}
 			}
 			return

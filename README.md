@@ -21,6 +21,7 @@ The system Touch Bar changes with every app, and macOS has no setting to keep yo
 
 ## What's new
 
+- **v0.2.1**: fixes. After the app is force-quit or crashes, your own Touch Bar setting and the Control Strip come back. The Discord widget no longer reads Discord's buttons while the row is hidden or the screen is locked, and a row saved completely empty gets the default widgets once.
 - **v0.2.0**: the **Discord** widget. Discord's icon opens Discord and shows its unread dot or count; during a call, mic and headphones buttons mute and deafen through Discord's own Touch Bar buttons. Optional **voice status** on the full-width row: the channel name and who is speaking, through a Discord app you register yourself. This adds the second opt-in network exception, off by default (see [Privacy](#privacy)).
 - **v0.1.0**: first public release. Six built-in widgets (Esc, Launcher, Now Playing for Spotify, Volume, the buddy, the clock), two layouts, opt-in Spotify covers, a universal build and SHA-256 checksums.
 
