@@ -14,6 +14,8 @@ import AppKit
 ///   back and waits at the start, driven by a 30 Hz `Timer`.
 /// - When it overflows and Reduce Motion is on (or `speed` is `0`), it is drawn static and
 ///   truncated with `…`.
+/// - With `isRightToLeft`, an overflowing line is read from its right end: it starts there,
+///   scrolls right, and Reduce Motion keeps the right end in view.
 ///
 /// Text is drawn without antialiasing or font smoothing, and the line is placed by its cap
 /// box rather than its line height, so pixel fonts stay crisp and two lines fit in 30 pt.
@@ -32,6 +34,9 @@ public final class PKScrollingLabel: NSView {
 
     /// A pre-rendered image of the text. When set, it is drawn instead of `text`.
     public var textImage: NSImage? { didSet { contentDidChange() } }
+
+    /// Whether the line reads right to left (Arabic, Hebrew), so it starts at its right end.
+    public var isRightToLeft = false { didSet { if isRightToLeft != oldValue { contentDidChange() } } }
 
     /// Scrolling speed in points per second. `0` turns scrolling off.
     public var speed: CGFloat = 20 { didSet { if speed != oldValue { refresh() } } }
@@ -239,11 +244,13 @@ public final class PKScrollingLabel: NSView {
 
     /// Where the line starts, in whole points. Text that fits is centred; text that
     /// overflows starts at the scroll offset, also while paused, so it never jumps to a
-    /// centred line clipped on both sides.
+    /// centred line clipped on both sides. Right-to-left text mirrors the offset, so it
+    /// starts with its right end in view.
     var drawX: CGFloat {
         let drawWidth = textImage?.size.width
             ?? (drawnString as NSString).size(withAttributes: textFontAttributes).width
-        let x = drawWidth > bounds.width ? textOffset : (bounds.width - drawWidth) / 2
+        guard drawWidth > bounds.width else { return ((bounds.width - drawWidth) / 2).rounded() }
+        let x = isRightToLeft ? bounds.width - drawWidth - textOffset : textOffset
         return x.rounded()
     }
 

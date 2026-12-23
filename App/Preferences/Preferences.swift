@@ -58,9 +58,11 @@ internal struct Preferences {
         case showDebugConsoleOnLaunch
 		case disabledWidgets
 		case launcherApps
-		/// Now Playing shows Spotify's album cover (network exception 1 of 2). Off by default.
+		/// Now Playing shows Spotify's album cover (network exception 1 of 3). Off by default.
 		case spotifyCoversEnabled
-		/// Discord voice status (network exception 2 of 2). Off by default.
+		/// Now Playing looks up synced lyrics on lrclib.net (network exception 3 of 3). Off by default.
+		case nowPlayingLyricsEnabled
+		/// Discord voice status (network exception 2 of 3). Off by default.
 		case discordVoiceStatusEnabled
 		/// Gary's own Discord application's client id (public, not a secret). None by default.
 		case discordClientID
@@ -107,7 +109,7 @@ internal struct Preferences {
                     return false as! T
                 case .userDefinedPresentationMode, .presentationModeToRestore:
                     return PresentationMode.undefined as! T
-                case .showDebugConsoleOnLaunch, .spotifyCoversEnabled, .discordVoiceStatusEnabled:
+                case .showDebugConsoleOnLaunch, .spotifyCoversEnabled, .nowPlayingLyricsEnabled, .discordVoiceStatusEnabled:
                     return false as! T
                 case .discordClientID, .discordRedirectURI:
                     return "" as! T

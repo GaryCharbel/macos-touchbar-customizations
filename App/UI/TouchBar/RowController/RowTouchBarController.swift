@@ -29,6 +29,8 @@ internal class RowTouchBarController: PKTouchBarMouseController {
 		return touchBar?.itemIdentifiers ?? []
 	}
 	private var emptyTouchBarController: EmptyTouchBarController?
+	/// The layout the row was last presented with (`nil` before the first present).
+	private(set) var presentedLayout: LayoutStyle?
 	
 	internal var allowedCustomizationIdentifiers: [NSTouchBarItem.Identifier] {
 		return BuiltInWidgets.all.map { NSTouchBarItem.Identifier($0.bundleIdentifier) } + [.flexibleSpace]
@@ -70,7 +72,9 @@ internal class RowTouchBarController: PKTouchBarMouseController {
 		loadWidgets()
 		let placement: Int64
 		let presentationMode: PresentationMode
-		switch Preferences[.layoutStyle] as LayoutStyle {
+		let layout: LayoutStyle = Preferences[.layoutStyle]
+		presentedLayout = layout
+		switch layout {
 		case .withControlStrip:
 			placement = 0
 			presentationMode = .appWithControlStrip

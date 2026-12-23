@@ -121,4 +121,39 @@ final class ClockCellsTests: XCTestCase {
 		return nil
 	}
 
+	// MARK: Date
+
+	private func day(_ y: Int, _ m: Int, _ d: Int, locale: String = "en_US") -> (Date, Calendar) {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = TimeZone(identifier: "UTC")!
+		calendar.locale = Locale(identifier: locale)
+		return (calendar.date(from: DateComponents(year: y, month: m, day: d, hour: 12))!, calendar)
+	}
+
+	func testDateText() {
+		for (y, m, d, expected) in [(2026, 12, 21, "MON 21"), (2026, 12, 1, "TUE 1"), (2027, 1, 3, "SUN 3")] {
+			for locale in ["en_US", "fr_FR"] {
+				let (date, calendar) = day(y, m, d, locale: locale)
+				XCTAssertEqual(ClockCells.dateText(date, calendar: calendar), expected, locale)
+			}
+		}
+	}
+
+	func testEveryDateTextHasGlyphs() {
+		// Every weekday and every day number draws pixels in every letter and digit.
+		for name in ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] {
+			for ch in name + "0123456789 " where ch != " " {
+				XCTAssertTrue(PixelText.mask(String(ch), font: .regular).bits.contains(true), "no glyph for \(ch)")
+			}
+		}
+	}
+
+	func testDateImageFitsAboveSeconds() {
+		for text in ["MON 21", "WED 30", "THU 31", "SAT 28", "TUE 1"] {
+			let image = ClockCells.dateImage(text)
+			XCTAssertLessThanOrEqual(image.size.width, 38, text)
+			XCTAssertLessThanOrEqual(image.size.height, 10, text)
+			XCTAssertGreaterThan(image.size.width, 0, text)
+		}
+	}
 }

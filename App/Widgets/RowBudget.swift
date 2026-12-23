@@ -28,6 +28,28 @@ enum RowBudget {
 	/// 100 pt text window.
 	static let discordVoiceStatusWidth: CGFloat = 190
 
+	/// The battery's width: icon plus percentage (74 pt), or the icon alone (24 pt).
+	static func batteryWidth(showsPercent: Bool) -> CGFloat {
+		return BatteryView.width(showsPercent: showsPercent)
+	}
+
+	/// In full width the percentage shows only if Volume can still be at least `.narrow`
+	/// with it counted (the battery, its gap, Volume's gap and the narrow bar); otherwise
+	/// the icon alone. Next to the Control Strip it is always the icon alone.
+	/// `widthWithoutBattery` is everything on the row except Volume and the Battery.
+	static func batteryShowsPercent(layout: LayoutStyle, widthWithoutBattery: CGFloat) -> Bool {
+		guard layout == .fullWidth else {
+			return false
+		}
+		return widthWithoutBattery + (batteryWidth(showsPercent: true) + itemGap) + itemGap + VolumeStyle.narrow.width
+			<= limit(layout)
+	}
+
+	/// The battery's width on this row (before it is known to exist or be on the row).
+	static func batteryWidth(layout: LayoutStyle, widthWithoutBattery: CGFloat) -> CGFloat {
+		return batteryWidth(showsPercent: batteryShowsPercent(layout: layout, widthWithoutBattery: widthWithoutBattery))
+	}
+
 	/// 1085 pt full width, 781 pt next to the Control Strip.
 	static func limit(_ layout: LayoutStyle) -> CGFloat {
 		switch layout {
@@ -61,17 +83,34 @@ enum RowBudget {
 	/// identifiers on the row, nil for the default row (every enabled widget). Discord is
 	/// not in the default row: it counts (at its in-call width) only when `onRow` holds it
 	/// and `discordInstalled` (called only then) says Discord is there. With Discord's voice
-	/// status on, in full width, Discord counts 190 pt and Now Playing's window is 152 pt.
+	/// status on, in full width, Discord counts 190 pt and Now Playing 222 pt (36 more with covers).
+	/// The Battery counts only when it is on the row and `hasBattery` (called only then)
+	/// says this Mac has one.
 	static func widthWithoutVolume(layout: LayoutStyle, launcherApps: Int, coversOn: Bool, disabled: Set<String>,
 								   onRow: Set<String>? = nil, discordInstalled: () -> Bool = { false },
-								   voiceStatusOn: Bool = false) -> CGFloat {
-		let window = NowPlayingWidget.textWindow(layout: layout, launcherApps: launcherApps, coversOn: coversOn,
-												 voiceStatusOn: voiceStatusOn)
+								   voiceStatusOn: Bool = false, hasBattery: () -> Bool = { true }) -> CGFloat {
+		let others = widthWithoutVolumeAndBattery(layout: layout, launcherApps: launcherApps, coversOn: coversOn,
+												  disabled: disabled, onRow: onRow, discordInstalled: discordInstalled,
+												  voiceStatusOn: voiceStatusOn)
+		let batteryOnRow = !disabled.contains(BuiltInWidgets.batteryIdentifier)
+			&& onRow?.contains(BuiltInWidgets.batteryIdentifier) != false
+		guard batteryOnRow && hasBattery() else {
+			return others
+		}
+		let battery = batteryWidth(layout: layout, widthWithoutBattery: others)
+		return others > 0 ? others + itemGap + battery : battery
+	}
+
+	/// Everything on the row except Volume and the Battery, with the gaps between them.
+	static func widthWithoutVolumeAndBattery(layout: LayoutStyle, launcherApps: Int, coversOn: Bool, disabled: Set<String>,
+											 onRow: Set<String>? = nil, discordInstalled: () -> Bool = { false },
+											 voiceStatusOn: Bool = false) -> CGFloat {
 		let discord = voiceStatusOn && layout == .fullWidth ? discordVoiceStatusWidth : discordWidth
 		let items: [(String, CGFloat)] = [
 			(BuiltInWidgets.escIdentifier, escWidth),
 			(BuiltInWidgets.launcherIdentifier, launcherWidth(apps: launcherApps)),
-			(BuiltInWidgets.nowPlayingIdentifier, NowPlayingWidget.width(textWindow: window, coversOn: coversOn)),
+			(BuiltInWidgets.nowPlayingIdentifier, NowPlayingWidget.width(layout: layout, launcherApps: launcherApps,
+																		 coversOn: coversOn, voiceStatusOn: voiceStatusOn)),
 			(BuiltInWidgets.buddyIdentifier, buddyWidth),
 			(BuiltInWidgets.clockIdentifier, clockWidth),
 			(BuiltInWidgets.discordIdentifier, discordCounts(onRow: onRow, installed: discordInstalled) ? discord : 0)

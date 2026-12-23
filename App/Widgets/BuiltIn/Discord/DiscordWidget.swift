@@ -108,6 +108,9 @@ final class DiscordIconButton: NSButton {
 		// The icon fills the top 28 pt, as the Launcher's icons (R10: y 2-30 from the bottom).
 		iconView.frame = NSRect(x: 0, y: LauncherButton.dotSide, width: DiscordWidget.iconSlot, height: DiscordWidget.iconSlot)
 		badgeView.isHidden = true
+		(cell as? PressReportingButtonCell)?.onPressChange = { [weak self] pressed in
+			self?.iconView.alphaValue = pressed ? 0.6 : 1
+		}
 	}
 
 	required init?(coder: NSCoder) {
@@ -119,8 +122,10 @@ final class DiscordIconButton: NSButton {
 	}
 
 	/// The icon dims while touched, as the Launcher's icons do; the badge stays.
-	override var isHighlighted: Bool {
-		didSet { iconView.alphaValue = isHighlighted ? 0.6 : 1 }
+	/// See `PressReportingButtonCell`.
+	override class var cellClass: AnyClass? {
+		get { PressReportingButtonCell.self }
+		set { /* fixed: the dim needs the reporting cell */ }
 	}
 
 	override func hitTest(_ point: NSPoint) -> NSView? {

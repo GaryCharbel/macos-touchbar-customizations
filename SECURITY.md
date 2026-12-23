@@ -2,8 +2,8 @@
 
 ## Data
 
-- Touchbar Customizations makes **no network connections, with two exceptions
-  you can turn off** (both are off on a fresh install):
+- Touchbar Customizations makes **no network connections, with three exceptions
+  you can turn off** (all are off on a fresh install):
   - when Manage widgets… › Now Playing › "Show Spotify album covers" is on,
     it downloads the current track's cover from Spotify's image server
     `i.scdn.co` over HTTPS, only when the track changes. The request carries
@@ -16,14 +16,25 @@
     deleted when you turn the switch off.
     Everything else (channel and speaker names) comes from the Discord app on
     your Mac over a local socket and is kept in memory only.
+  - when Manage widgets… › Now Playing › "Show lyrics (looks them up online)"
+    is on, it sends an HTTPS `GET` to
+    `lrclib.net/api/get` with the song's title, artist, album and length,
+    when the track changes (and once for the song already playing when you
+    turn the switch on). If there is no match, one more request goes
+    without the album. If LRCLIB answers with a rate limit (429), that song
+    gets no lyrics. The request carries no cookies and no account data, and
+    the User-Agent `Touchbar Customizations/<version>
+    (github.com/GaryCharbel/macos-touchbar-customizations)`. Redirects are
+    refused and, like a 429, leave that song without lyrics. The lyrics are
+    kept in memory only.
 
-  With both switches off, the app makes no network requests at all. There is
-  no account, server, sync, updater or widget download.
+  With all three switches off, the app makes no network requests at all.
+  There is no account, server, sync, updater or widget download.
 - **No telemetry.** Nothing is sent anywhere, and the app keeps no logs of what
   you do. `scripts/check.sh` fails if network APIs appear anywhere except the
-  cover-fetching file and the Discord sign-in file, if either names any host
-  but its own (`i.scdn.co`, `discord.com`), or if a socket is opened anywhere
-  but the Discord local-RPC file.
+  cover-fetching file, the Discord sign-in file and the lyrics file, if any of
+  them names a host but its own (`i.scdn.co`, `discord.com`, `lrclib.net`), or
+  if a socket is opened anywhere but the Discord local-RPC file.
 - Settings (which widgets are on, their order, the Launcher's apps) are stored in
   the user's preferences for the bundle id `com.garycharbel.touchbar-customizations`
   and never leave the Mac.

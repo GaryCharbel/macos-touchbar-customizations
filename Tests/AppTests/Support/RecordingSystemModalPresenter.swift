@@ -31,10 +31,14 @@ final class RecordingSystemModalPresenter: SystemModalPresenting {
 }
 
 extension XCTestCase {
-	/// Installs a recording presenter and in-memory defaults; both are restored after the test.
+	/// Removes any row left up, then installs a recording presenter and in-memory defaults; both are restored after the test.
 	@discardableResult
 	func installRecordingPresenter() -> RecordingSystemModalPresenter {
 		_ = makeIsolatedDefaults(for: self)
+		// Start with no row: an earlier test's `.shouldReloadRow` (widget toggles, Launcher store)
+		// can leave one up, and `prepareTouchBar()` leaves a visible row alone. Dismissed through
+		// the previous (inert) presenter, so this test's counts start at zero.
+		AppController.shared.tearDownTouchBar()
 		let presenter = RecordingSystemModalPresenter()
 		let previous = PrivateAPI.presenter
 		PrivateAPI.presenter = presenter

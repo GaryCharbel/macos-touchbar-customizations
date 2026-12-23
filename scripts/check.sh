@@ -49,7 +49,10 @@ trap cleanup EXIT
 NETWORK_EXCEPTIONS=(
   "App/Widgets/BuiltIn/NowPlaying/SpotifyArtworkFetcher.swift|i.scdn.co"
   "App/Widgets/BuiltIn/Discord/DiscordTokenExchange.swift|discord.com"
+  "App/Widgets/BuiltIn/NowPlaying/LyricsFetcher.swift|lrclib.net"
 )
+# The one path the lyrics file may request.
+LYRICS_PATH=/api/get
 # The one path the Discord token file may request.
 DISCORD_TOKEN_PATH=/api/oauth2/token
 # The one file allowed to open a socket, Unix-domain only.
@@ -78,13 +81,13 @@ $hits"
 }
 
 # Floors for the test counts: a run that ends early, or silently skips suites, fails
-# instead of passing green. Set a little below today's counts (460 AppTests, 18 PockKit
+# instead of passing green. Set a little below today's counts (856 AppTests, 21 PockKit
 # tests); raise them as tests are added, and lower them only when tests are removed on purpose.
-MIN_APP_TESTS=450
+MIN_APP_TESTS=780
 MIN_POCKKIT_TESTS=15
 
 network_gate() {
-  step "No network access outside the two exception files"
+  step "No network access outside the exception files"
   # Network APIs, URL literals, and URL-based reads: `Data(contentsOf:` and its kin can
   # fetch remote URLs (`contentsOfFile:` reads a local path and is fine).
   # A lexical tripwire, not a proof: it catches the usual spellings, and review covers the rest.
@@ -196,12 +199,19 @@ $yml_bad"
     fi
     bad="$bad$line"$'\n'
   done <<< "$hits"
-  [[ -z "$bad" ]] || fail "Network API or URL outside the two exception files:
+  [[ -z "$bad" ]] || fail "Network API or URL outside the exception files:
 $bad"
   local entry
   for entry in "${NETWORK_EXCEPTIONS[@]}"; do
     check_exception_file "${entry%%|*}" "${entry#*|}"
   done
+  # The lyrics file: the one lookup path only.
+  local lyrics=App/Widgets/BuiltIn/NowPlaying/LyricsFetcher.swift
+  [[ "$(grep -oF "\"$LYRICS_PATH\"" "$lyrics" | wc -l | tr -d ' ')" == 1 ]] \
+    || fail "$lyrics must name \"$LYRICS_PATH\" exactly once."
+  hits=$(grep -noE '"/[A-Za-z0-9/_-]*"' "$lyrics" | grep -vF ":\"$LYRICS_PATH\"" || true)
+  [[ -z "$hits" ]] || fail "Path literal other than \"$LYRICS_PATH\" in $lyrics:
+$hits"
   # The Discord file: POST to the one token path only.
   local discord=App/Widgets/BuiltIn/Discord/DiscordTokenExchange.swift
   [[ "$(grep -oF "\"$DISCORD_TOKEN_PATH\"" "$discord" | wc -l | tr -d ' ')" == 1 ]] \

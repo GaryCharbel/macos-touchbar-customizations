@@ -38,6 +38,7 @@ The pock widgets `dock-widget`, `control-center-widget`, `status-widget` and `we
 - `Packages/PockKit/README.md` replaced by a short note without links (CocoaPods install steps and badges removed).
 - Source-header credit links removed (no URLs in sources).
 - Launch at Login and the scrolling label are original code (2026-12-19).
+- `PKScrollingLabel.isRightToLeft`: original code for right-to-left scrolling (2026-12-23).
 - `PKTouchBarMouseController.makeDraggingInfoView(filepath:)` added, so the app can draw the dragged-file label in its own look (2026-12-19).
 - `PKScrollingLabel` (original code, see above): a paused label that overflows keeps its scroll offset, the cap height is measured once per font, drawing is clipped to the label's bounds, and a read-only `isScrolling` was added (2026-12-19).
 - `PKTouchBarMouseController` (`Packages/PockKit/PockKit/Sources/Controllers/`), 2026-12-19:

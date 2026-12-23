@@ -50,16 +50,43 @@ final class TouchBarDimmedLaunchTests: XCTestCase {
 		XCTAssertEqual(presenter.presented, 1)
 	}
 
-	/// A wake after a launch that already presented must not orphan the first modal.
+	/// A wake after a launch that already presented, with a new layout, must not orphan the first modal.
 	func testPrepareTouchBarTwiceDismissesTheFirstRow() {
 		let presenter = installRecordingPresenter()
 		AppController.shared.prepareTouchBar()
 		let first = AppController.shared.rowController
+		XCTAssertEqual(first?.presentedLayout, .fullWidth)
+		Preferences[.layoutStyle] = LayoutStyle.withControlStrip.rawValue
 		AppController.shared.prepareTouchBar()
 		XCTAssertFalse(first === AppController.shared.rowController)
 		XCTAssertEqual(presenter.presented, 2)
 		XCTAssertEqual(presenter.dismissed, 1, "the first row's system modal must be dismissed")
 		AppController.shared.tearDownTouchBar()
 		XCTAssertEqual(presenter.dismissed, 2)
+	}
+
+	/// A wake while the row is already up with the same layout leaves it alone: rebuilding it
+	/// flashes the bar and, in Full width, writes the mode twice (two ControlStrip kills).
+	func testPrepareTouchBarWithTheRowUpAndTheSameLayoutDoesNothing() {
+		let presenter = installRecordingPresenter()
+		Preferences[.layoutStyle] = LayoutStyle.fullWidth.rawValue
+		AppController.shared.prepareTouchBar()
+		let first = AppController.shared.rowController
+		XCTAssertEqual(presenter.presentationModeWrites, [.app])
+		AppController.shared.prepareTouchBar()
+		XCTAssertTrue(first === AppController.shared.rowController)
+		XCTAssertEqual(presenter.presented, 1)
+		XCTAssertEqual(presenter.dismissed, 0)
+		XCTAssertEqual(presenter.presentationModeWrites, [.app], "no mode write, so no ControlStrip kill")
+	}
+
+	/// A row that is built but not visible (minimized, or presented while locked) is rebuilt.
+	func testPrepareTouchBarRebuildsARowThatIsNotVisible() {
+		let presenter = installRecordingPresenter()
+		AppController.shared.prepareTouchBar()
+		AppController.shared.rowController?.minimize()
+		AppController.shared.prepareTouchBar()
+		XCTAssertEqual(presenter.presented, 2)
+		XCTAssertTrue(AppController.shared.isVisible)
 	}
 }
