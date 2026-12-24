@@ -20,6 +20,8 @@ protocol NowPlayingSourcing: AnyObject {
 	/// observer starts the source, the last one stops it.
 	func observe(_ handler: @escaping (NowPlayingState) -> Void) -> AnyCancellable
 	func send(_ command: SpotifyCommand)
+	/// Reads Spotify's state again now (the lyrics view re-syncs its position with this).
+	func refreshNow()
 }
 
 final class SpotifyNowPlayingSource: NowPlayingSourcing {
@@ -198,6 +200,10 @@ final class SpotifyNowPlayingSource: NowPlayingSourcing {
 		} else {
 			removeSystemObservers()
 		}
+	}
+
+	func refreshNow() {
+		refresh()
 	}
 
 	/// Spotify launched or quit (also called by tests).

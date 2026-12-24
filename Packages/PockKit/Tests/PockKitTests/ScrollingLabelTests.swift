@@ -155,6 +155,37 @@ extension ScrollingLabelTests {
         XCTAssertEqual(label.drawX, label.textOffset.rounded())
     }
 
+    /// Right-to-left text reads from its right end: it starts there and scrolls the other way.
+    func testRightToLeftOverflowStartsAtTheTrailingEndAndScrollsRight() {
+        let label = PKScrollingLabel(reduceMotion: { false })
+        label.isRightToLeft = true
+        label.textImage = NSImage(size: NSSize(width: 300, height: 10))
+        label.frame = NSRect(x: 0, y: 0, width: 100, height: 15)
+        label.pause()
+        XCTAssertEqual(label.drawX, -200, "the right end shows first")
+        label.tick()
+        label.tick()
+        XCTAssertGreaterThan(label.drawX, -200, "then the text moves right")
+        XCTAssertLessThanOrEqual(label.drawX, 0)
+    }
+
+    func testRightToLeftUnderReduceMotionShowsTheTrailingEnd() {
+        let label = PKScrollingLabel(reduceMotion: { true })
+        label.isRightToLeft = true
+        label.textImage = NSImage(size: NSSize(width: 300, height: 10))
+        label.frame = NSRect(x: 0, y: 0, width: 100, height: 15)
+        XCTAssertNil(label.scrollTimer)
+        XCTAssertEqual(label.drawX, -200)
+    }
+
+    func testRightToLeftTextThatFitsIsStillCentred() {
+        let label = PKScrollingLabel(reduceMotion: { false })
+        label.isRightToLeft = true
+        label.textImage = NSImage(size: NSSize(width: 60, height: 10))
+        label.frame = NSRect(x: 0, y: 0, width: 100, height: 15)
+        XCTAssertEqual(label.drawX, 20)
+    }
+
     func testFittingTextIsStillCentred() {
         let label = makeLabel(text: "Hi", width: 200)
         let width = ("Hi" as NSString).size(withAttributes: label.textFontAttributes).width

@@ -100,6 +100,7 @@ final class TouchBarRowItemsTests: XCTestCase {
 			.flexibleSpace,
 			NSTouchBarItem.Identifier(BuiltInWidgets.identifier("now-playing")),
 			NSTouchBarItem.Identifier(BuiltInWidgets.identifier("volume")),
+			NSTouchBarItem.Identifier(BuiltInWidgets.identifier("battery")),  // new: just before the Buddy
 			NSTouchBarItem.Identifier(BuiltInWidgets.identifier("buddy")),
 			NSTouchBarItem.Identifier(BuiltInWidgets.identifier("clock"))
 		]

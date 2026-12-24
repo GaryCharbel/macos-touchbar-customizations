@@ -88,19 +88,42 @@ final class VolumeWidget: NSObject, PKWidget {
 	/// The row's layout and the width of everything else on it.
 	typealias Budget = () -> (layout: LayoutStyle, widthWithoutVolume: CGFloat)
 
-	/// Reads the layout, the Launcher apps, the covers switch, the widgets turned off and
-	/// the items on the saved row.
-	static let currentBudget: Budget = {
+	/// Reads the layout, the Launcher apps, the covers switch, the widgets turned off,
+	/// the items on the saved row and whether this Mac has a battery.
+	static let currentBudget: Budget = makeBudget(hasBattery: { BatterySource.shared.read().hasBattery })
+
+	/// The budget from the current preferences, with `hasBattery` (called only when the
+	/// Battery is on the row) saying whether this Mac has one. Tests pass their own reading.
+	static func makeBudget(hasBattery: @escaping () -> Bool) -> Budget {
+		return {
+			let row = currentRow()
+			return (row.layout, RowBudget.widthWithoutVolume(layout: row.layout, launcherApps: row.apps,
+															 coversOn: row.covers, disabled: row.disabled, onRow: row.onRow,
+															 discordInstalled: { DiscordLauncher.shared.isInstalled },
+															 voiceStatusOn: row.voice, hasBattery: hasBattery))
+		}
+	}
+
+	/// Whether the Battery shows its percentage on the current row: the same inputs as
+	/// `currentBudget`, so the Battery and Volume agree on the room.
+	static func currentBatteryShowsPercent() -> Bool {
+		let row = currentRow()
+		let others = RowBudget.widthWithoutVolumeAndBattery(layout: row.layout, launcherApps: row.apps,
+															coversOn: row.covers, disabled: row.disabled, onRow: row.onRow,
+															discordInstalled: { DiscordLauncher.shared.isInstalled },
+															voiceStatusOn: row.voice)
+		return RowBudget.batteryShowsPercent(layout: row.layout, widthWithoutBattery: others)
+	}
+
+	private static func currentRow() -> (layout: LayoutStyle, apps: Int, covers: Bool, voice: Bool,
+										  disabled: Set<String>, onRow: Set<String>?) {
 		let layout: LayoutStyle = Preferences[.layoutStyle]
 		let apps = LauncherStore().apps().filter { $0.url != nil }.count
 		let covers: Bool = Preferences[.spotifyCoversEnabled]
 		let voice: Bool = Preferences[.discordVoiceStatusEnabled]
 		let disabled = Set(Preferences[.disabledWidgets] as [String])
 		let onRow = RowBudget.savedRow(in: Preferences.store).map(Set.init)
-		return (layout, RowBudget.widthWithoutVolume(layout: layout, launcherApps: apps, coversOn: covers,
-													 disabled: disabled, onRow: onRow,
-													 discordInstalled: { DiscordLauncher.shared.isInstalled },
-													 voiceStatusOn: voice))
+		return (layout, apps, covers, voice, disabled, onRow)
 	}
 
 	var customizationLabel: String = "Volume"

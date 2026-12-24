@@ -31,6 +31,9 @@ final class LauncherButton: NSButton {
 		bezelStyle = .regularSquare
 		setButtonType(.momentaryChange)
 		setAccessibilityLabel(app.name)
+		(cell as? PressReportingButtonCell)?.onPressChange = { [weak self] pressed in
+			self?.iconView.alphaValue = pressed ? 0.6 : 1
+		}
 
 		let side = LauncherButton.iconSide, dot = LauncherButton.dotSide
 		// The icon fills the top 28 pt of the 30 pt bar; the dot takes the 2 pt under it.
@@ -59,8 +62,10 @@ final class LauncherButton: NSButton {
 		return NSSize(width: LauncherButton.iconSide, height: LauncherButton.height)
 	}
 
-	override var isHighlighted: Bool {
-		didSet { iconView.alphaValue = isHighlighted ? 0.6 : 1 }
+	/// The icon dims while pressed (touch or screen-edge mouse); see `PressReportingButtonCell`.
+	override class var cellClass: AnyClass? {
+		get { PressReportingButtonCell.self }
+		set { /* fixed: the dim needs the reporting cell */ }
 	}
 
 	/// The icon and dot never take the click: the whole button does.

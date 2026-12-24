@@ -236,4 +236,81 @@ final class PixelClockWidgetTests: XCTestCase {
 		XCTAssertTrue(info?.principalClass === PixelClockWidget.self)
 	}
 
+	// MARK: Date
+
+	private func on(day: Int, _ hour: Int, _ minute: Int, _ second: Int) -> Date {
+		calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute, second: second))!
+	}
+
+	func testDateViewFrame() {
+		let widget = makeWidget()
+		let frame = widget.dateView.frame
+		XCTAssertGreaterThanOrEqual(frame.minX, 97)
+		XCTAssertLessThanOrEqual(frame.maxX, 135)
+		XCTAssertEqual(frame.maxX, 131, "right-aligned to the seconds")
+		XCTAssertGreaterThanOrEqual(frame.minY, 19, "2 pt above the seconds")
+		XCTAssertLessThanOrEqual(frame.maxY, 29)
+		XCTAssertFalse(frame.intersects(widget.mainView.frame))
+		XCTAssertFalse(frame.intersects(widget.secondsView.frame))
+		widget.view.layoutSubtreeIfNeeded()
+		XCTAssertEqual(widget.view.fittingSize, NSSize(width: 135, height: 30), "the clock does not get wider")
+	}
+
+	func testDateRedrawsOnlyWhenDayChanges() throws {
+		current = on(day: 21, 23, 59, 58)
+		let widget = makeWidget()
+		setActive(true)
+		XCTAssertEqual(widget.lastDate, "MON 21")
+		XCTAssertEqual(widget.dateRedraws, 1)
+		current = on(day: 21, 23, 59, 59)
+		try XCTUnwrap(widget.timer).fire()
+		XCTAssertEqual(widget.dateRedraws, 1)
+		current = on(day: 22, 0, 0, 0)
+		try XCTUnwrap(widget.timer).fire()
+		XCTAssertEqual(widget.lastDate, "TUE 22")
+		XCTAssertEqual(widget.dateRedraws, 2)
+		current = on(day: 22, 0, 0, 1)
+		try XCTUnwrap(widget.timer).fire()
+		XCTAssertEqual(widget.dateRedraws, 2)
+	}
+
+	func testDateIsCurrentAfterMidnightWhileInactive() {
+		current = on(day: 21, 23, 59, 50)
+		let widget = makeWidget()
+		setActive(true)
+		setActive(false)
+		current = on(day: 23, 8, 0, 0)   // slept through midnight
+		setActive(true)
+		XCTAssertEqual(widget.lastDate, "WED 23")
+	}
+
+	func testAccessibilityIncludesDate() {
+		current = on(day: 21, 9, 5, 7)
+		let widget = makeWidget()
+		let value = widget.view.accessibilityValue() as? String
+		XCTAssertTrue(value?.contains("MON 21") == true, value ?? "nil")
+	}
+
+	/// Opt-in: with BATTERY_PREVIEW_DIR set (xcodebuild passes TEST_RUNNER_BATTERY_PREVIEW_DIR
+	/// through to the test process as BATTERY_PREVIEW_DIR) the full clock is written as
+	/// clock-with-date.png at 2 px per pt on black. Otherwise nothing is written.
+	func testClockWithDateRenders() throws {
+		current = on(day: 21, 20, 28, 2)
+		let widget = makeWidget()
+		widget.view.layoutSubtreeIfNeeded()
+		let rep = try XCTUnwrap(widget.view.bitmapImageRepForCachingDisplay(in: widget.view.bounds))
+		widget.view.cacheDisplay(in: widget.view.bounds, to: rep)
+		let ctx = try XCTUnwrap(CGContext(data: nil, width: 270, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
+										  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+										  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+		ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+		ctx.fill(CGRect(x: 0, y: 0, width: 270, height: 60))
+		ctx.draw(try XCTUnwrap(rep.cgImage), in: CGRect(x: 0, y: 0, width: 270, height: 60))
+		let png = try XCTUnwrap(NSBitmapImageRep(cgImage: try XCTUnwrap(ctx.makeImage())).representation(using: .png, properties: [:]))
+		XCTAssertGreaterThan(png.count, 100)
+		if let dir = ProcessInfo.processInfo.environment["BATTERY_PREVIEW_DIR"] {
+			try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+			try png.write(to: URL(fileURLWithPath: dir + "/clock-with-date.png"))
+		}
+	}
 }

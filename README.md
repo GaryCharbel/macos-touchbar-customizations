@@ -5,7 +5,7 @@
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-2A1B4D)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-BBAAF5)](LICENSE)
 
-A pixel-type row for the MacBook Pro **Touch Bar** that stays on screen **in every app**: your own **app launcher**, **Spotify's track** with its cover and **play / pause / skip buttons**, a **volume** bar, **Discord** with its unread count and **mute / deafen** buttons during a call, **Esc**, a pixel **clock** with red seconds, and a small **mascot** whose mood follows your Mac.
+A pixel-type row for the MacBook Pro **Touch Bar** that stays on screen **in every app**: your own **app launcher**, **Spotify's track** with its cover, **play / pause / skip buttons** and opt-in synced **lyrics**, a **volume** bar, a **battery** gauge, **Discord** with its unread count and **mute / deafen** buttons during a call, **Esc**, a pixel **clock** with the date and red seconds, and a small **mascot** whose mood follows your Mac.
 
 <p align="center">
   <img src="assets/row-hero.gif" alt="Touchbar Customizations running on a Touch Bar in the full-width layout: ESC, Launcher app icons with red dots under the running apps, the volume speaker and bar, Discord in a call (unread dot, mic muted, headphones, channel GENERAL), the buddy mascot and the pixel clock ticking its red seconds" width="100%">
@@ -16,11 +16,12 @@ A pixel-type row for the MacBook Pro **Touch Bar** that stays on screen **in eve
 The system Touch Bar changes with every app, and macOS has no setting to keep your own buttons on it. This app gives you one row that stays put, with a Control Strip button and a double press of Control to switch back to the system bar. The look comes from the mascot on the wallpaper behind [MascotClock](https://github.com/GaryCharbel/rainmeter-widget): Silkscreen pixel type, violet and lavender, red only for what is live. It is tested by hand on an Intel MacBook Pro with macOS 15, and builds for Intel and Apple Silicon.
 
 <p align="center">
-  <img src="assets/row-playing.png" alt="The row with Spotify playing: ESC, the Launcher, the pixelated album cover, the track title over the artist with a red progress line, previous / pause / next, the volume bar, the buddy in its music mood and the clock with red seconds" width="100%">
+  <img src="assets/row-playing.png" alt="The row with Spotify playing an Arabic song: ESC, the Launcher with Discord's icon, the pixelated album cover, the Arabic title in the system font over the artist in pixel type with a red progress line, the larger previous / pause / next buttons, the buddy in its music mood, the volume bar, the battery and the clock with the date above its red seconds" width="100%">
 </p>
 
 ## What's new
 
+- **v0.3.0**: synced **lyrics** for Spotify, off by default: a lyrics button on Now Playing opens a full-bar view where the buddy sings each line in time with the song, with Arabic shown right to left (the third opt-in network exception, see [Privacy](#privacy)). Arabic and other non-Latin titles and artists are drawn in the system font instead of question marks. Larger previous / play-pause / next buttons, each with its own finger-sized touch area. A new **Battery** widget, and the **date** above the clock's seconds. Fixes for double-Control while the screen is locked or the bar is dimmed, the Control Strip after unlocking, and touch feedback on Launcher, Discord and Now Playing.
 - **v0.2.1**: fixes. After the app is force-quit or crashes, your own Touch Bar setting and the Control Strip come back. The Discord widget no longer reads Discord's buttons while the row is hidden or the screen is locked, and a row saved completely empty gets the default widgets once.
 - **v0.2.0**: the **Discord** widget. Discord's icon opens Discord and shows its unread dot or count; during a call, mic and headphones buttons mute and deafen through Discord's own Touch Bar buttons. Optional **voice status** on the full-width row: the channel name and who is speaking, through a Discord app you register yourself. This adds the second opt-in network exception, off by default (see [Privacy](#privacy)).
 - **v0.1.0**: first public release. Six built-in widgets (Esc, Launcher, Now Playing for Spotify, Volume, the buddy, the clock), two layouts, opt-in Spotify covers, a universal build and SHA-256 checksums.
@@ -29,7 +30,7 @@ All versions: [Releases](https://github.com/GaryCharbel/macos-touchbar-customiza
 
 ## What it does
 
-Default order, left to right: Esc, Launcher, (space), Now Playing, Volume, Buddy, Clock. Discord is not in the default row; drag it in with **Customize row…** (it fits best right after Volume). Nothing below runs while the row is hidden. Each widget can be switched off in Preferences › Widgets.
+Default order, left to right: Esc, Launcher, (space), Now Playing, Volume, Battery, Buddy, Clock. Discord is not in the default row; drag it in with **Customize row…** (it fits best right after Volume). Nothing below runs while the row is hidden. Each widget can be switched off in Preferences › Widgets.
 
 ### Esc
 
@@ -45,17 +46,30 @@ Your own app shortcuts as 28 pt icons, with a **red dot under each running app**
 
 ### Now Playing
 
-<img src="assets/now-playing.png" alt="Now Playing: pixelated cover, title over artist, red progress line, previous / pause / next" height="30">
+<img src="assets/now-playing.png" alt="Now Playing: pixelated cover, an Arabic title in the system font over the artist in pixel type, red progress line, previous / pause / next" height="30">
 
-**Spotify's** title over artist (long ones scroll), a thin red progress line and **previous / play-pause / next** buttons. Covers are **opt-in**, drawn as 15 × 15 pixel art in the mascot's palette (see [Privacy](#privacy)). Hidden while nothing plays. Updates on Spotify's playback events; the progress line moves once a second.
+**Spotify's** title over artist (long ones scroll), a thin red progress line and **previous / play-pause / next** buttons, 18 pt tall, each with its own touch area (40 pt wide in Full width) so one touch presses one button. Titles and artists with letters the pixel font doesn't have, such as Arabic or Hebrew, are drawn in the system font, right to left where the script needs it; Latin titles stay in pixel type. Covers are **opt-in**, drawn as 15 × 15 pixel art in the mascot's palette (see [Privacy](#privacy)). A lyrics button is opt-in too (see [Lyrics](#lyrics)). Hidden while nothing plays. Updates on Spotify's playback events; the progress line moves once a second.
 
 **Spotify only.** Apple Music and browsers are not supported: macOS 15.4 and later stop third-party apps from reading the system's now-playing information.
+
+### Lyrics
+
+<img src="assets/lyrics.png" alt="The lyrics view across the whole bar: the close button, the buddy singing with red notes, the previous line fading in violet and the current line in white on the right (made-up lines)" width="100%">
+<img src="assets/lyrics-arabic.png" alt="The lyrics view with Arabic lines in the system font, mirrored: the current line on the right, the previous one fading towards the buddy (made-up lines)" width="100%">
+
+Synced lyrics for the Spotify song that is playing. **Off by default**: turn on **Manage widgets… › Now Playing › Show lyrics (looks them up online)**. While it is on, the app asks LRCLIB for the song's timed lyrics, sending only the title, artist, album and length to `lrclib.net`; the lyrics are kept in memory only (see [Privacy](#privacy)). When LRCLIB has timed lyrics, a lyrics button appears after Now Playing's next button; its spot is kept even while it is hidden, so nothing on the row moves. A tap takes over the whole bar: the buddy sings on the left, each line bounces in from the right in time with the song, and the previous line fades behind it. Arabic lines use the system's Arabic font and the motion is mirrored. The ✕, a double press of Control, a track change, quitting Spotify or turning the switch off goes back to the row. The images above use made-up lines.
 
 ### Volume
 
 <img src="assets/volume.png" alt="Pixel speaker and 16-step volume bar" height="30">
 
 A pixel speaker and a **16-step bar**. Tap the speaker to mute, slide the bar to set the level. The bar turns red while the volume changes. Next to the Control Strip it gets narrower, down to the speaker alone when the row is full. Reacts to CoreAudio events, no polling.
+
+### Battery
+
+<img src="assets/battery.png" alt="The pixel battery icon, full, without the percentage" height="30">
+
+A pixel battery filled to the current level, with the percentage when the row has room. It turns **red at 20% or less** and **blinks slowly at 10% or less** while on battery power (steady red with Reduce Motion on); a small bolt shows while charging. When the percentage would take the room Volume's draggable bar needs, and always next to the Control Strip, it shows the icon alone. It listens for power changes instead of polling, and a Mac without a battery shows nothing.
 
 ### Discord
 
@@ -64,7 +78,7 @@ A pixel speaker and a **16-step bar**. Tap the speaker to mute, slide the bar to
 - **The icon** is Discord's own. Tap it to open Discord, or bring it to the front if it is running.
 - **Unread badge** on the icon's corner, copied from Discord's Dock badge: a dot for unread messages, a number for mentions (`9+` above 9). Read every 5 s, only while the row is visible and Discord is running. Never red.
 - **Mute and deafen** during a call: a mic and a headphones button appear next to the icon. A tap presses Discord's own **Mute** or **Deafen** button on the Touch Bar, through Accessibility. The change is real: others in the call hear it. The mic is red only while it is live (in a call and not muted); a slash shows muted or deafened. The glyph changes only after Discord confirms the new state.
-- **Voice status** (optional, off by default, full-width layout only): after the headphones, the voice channel's name, or the name of whoever is speaking with a red dot. It needs a Discord application of your own, see [Discord voice status](#discord-voice-status). While it is on, Now Playing's text gets narrower (152 pt instead of 260) so the row still fits.
+- **Voice status** (optional, off by default, full-width layout only): after the headphones, the voice channel's name, or the name of whoever is speaking with a red dot. It needs a Discord application of your own, see [Discord voice status](#discord-voice-status). While it is on, Now Playing's text gets narrower (66 pt instead of 162) and its buttons a little narrower so the row still fits.
 
 Widths: nothing if Discord is not installed, 28 pt out of a call, 84 pt in a call, 190 pt in a call with voice status. Needs Accessibility; without it, the icon still opens Discord but the badge and buttons are hidden. Discord's Touch Bar labels are matched in English only (`Mute`, `Deafen`, `Disconnect`); with Discord in another language the call buttons don't appear. A label the app doesn't recognise leaves that button dim, and a dim button does nothing.
 
@@ -76,9 +90,9 @@ The pixel mascot, 60 × 30 pt, with **moods that follow the Mac**: idle, music, 
 
 ### Clock
 
-<img src="assets/clock.png" alt="Pixel clock with red seconds" height="30">
+<img src="assets/clock.png" alt="Pixel clock 2:21 with WED 23 in lavender above the red seconds" height="30">
 
-Hours:minutes in chunky pixel digits with the **seconds in red**. Follows the system 12/24-hour setting. Ticks once a second.
+Hours:minutes in chunky pixel digits with the **seconds in red**. The **date** ("MON 21") sits in lavender above the seconds. Follows the system 12/24-hour setting. Ticks once a second.
 
 ### Controls
 
@@ -87,7 +101,7 @@ Hours:minutes in chunky pixel digits with the **seconds in red**. Follows the sy
   - **With Control Strip**: the row takes 781 pt and the system Control Strip stays on the right.
   - **Full width**: the row takes the whole 1085 pt bar.
 - **Customize the row**: switch widgets on or off in Preferences › Widgets; rearrange them with **Customize row…** in Preferences or **Customize Touch Bar…** in the menu-bar menu. When every widget is off, the row shows the buddy and a **Customize ›** button, unless Allow blank Touch Bar is on.
-- **Manage widgets…** in the menu holds each widget's own settings: Launcher apps, the Now Playing cover switch, and Discord's status and voice-status sign-in.
+- **Manage widgets…** in the menu holds each widget's own settings: Launcher apps, the Now Playing cover and lyrics switches, and Discord's status and voice-status sign-in.
 
 ## Install
 
@@ -145,17 +159,18 @@ Each build is ad-hoc signed, so macOS sees an updated app as a new one. After an
 
 ### Privacy
 
-- **No network connections, with two exceptions you can turn off** (both are off on a fresh install):
+- **No network connections, with three exceptions you can turn off** (all are off on a fresh install):
   - when **Manage widgets… › Now Playing › Show Spotify album covers** is on, the app downloads the current track's cover from Spotify's image server `i.scdn.co` over HTTPS, only when the track changes. The request carries no cookies and no account data; the image is kept in memory only. Redirects are refused. Until a cover is ready, or if it can't be fetched, a violet `?` stands in.
   - when **Manage widgets… › Discord › Show voice channel** is on, the app signs in to your own Discord application: after you approve Discord's prompt, and again only when the sign-in expires, it sends one HTTPS request to `discord.com/api/oauth2/token` (PKCE, no client secret). The resulting token is kept in your login keychain, which does not sync to iCloud, and deleted when you turn the switch off.
+  - when **Manage widgets… › Now Playing › Show lyrics (looks them up online)** is on, the app looks up the current song's timed lyrics on LRCLIB: an HTTPS `GET` to `lrclib.net/api/get` with the song's title, artist, album and length, when the track changes (and once for the song already playing when you turn the switch on). If LRCLIB has no match, one more request goes without the album. If LRCLIB says to slow down (429), that song gets no lyrics. The request carries no cookies and no account data; the lyrics are kept in memory only and gone when you quit. Redirects are refused, and like a 429 they leave that song without lyrics. Each request carries the User-Agent `Touchbar Customizations/<version> (github.com/GaryCharbel/macos-touchbar-customizations)`.
 
-  With both switches off, the app makes no network requests at all. There is no account, server, sync, updater or widget download.
+  With all three switches off, the app makes no network requests at all. There is no account, server, sync, updater or widget download.
 - **Local socket.** Everything else the voice status shows (channel and speaker names) comes from the Discord app on your Mac over a local socket and is kept in memory only. It is a Unix-domain socket that Discord itself opens in your user's temporary folder; the app opens it only while the switch is on and the Discord widget is on the visible row.
 - **Keychain.** The Discord token is one item in your login keychain (service `com.garycharbel.touchbar-customizations.discord`), readable on this Mac only, after first unlock. It is never written to preferences or logs. The app never reads Discord's own tokens, accounts or cookies.
 - **Accessibility.** The app uses macOS Accessibility to post the Esc key and, for the Discord widget, to read the labels of Discord's own Touch Bar buttons (Mute, Deafen) and Discord's Dock badge, and to press those two buttons when you tap them. It reads nothing else from Discord and never reads its log, messages, accounts or tokens.
 - **No telemetry**, analytics, crash reporting, account, updater or widget downloads.
 - **Settings stay on your Mac**, in `~/Library/Preferences/com.garycharbel.touchbar-customizations.plist`.
-- CI fails the build if network APIs appear anywhere except the cover-fetching file and the Discord sign-in file, if either names any host but its own (`i.scdn.co`, `discord.com`), or if a socket is opened anywhere but the Discord local-RPC file.
+- CI fails the build if network APIs appear anywhere except the cover-fetching file, the Discord sign-in file and the lyrics file, if any of them names a host but its own (`i.scdn.co`, `discord.com`, `lrclib.net`), or if a socket is opened anywhere but the Discord local-RPC file.
 
 ### Discord voice status
 
@@ -175,7 +190,7 @@ Your Discord account must be the application's owner or one of its testers; anyo
 ```mermaid
 flowchart LR
     A[Menu-bar app<br/>AppDelegate, AppController] --> B[Row controller<br/>layout, Control Strip]
-    B --> C[Built-in widget registry<br/>Esc, Launcher, Clock, Buddy,<br/>Now Playing, Volume, Discord]
+    B --> C[Built-in widget registry<br/>Esc, Launcher, Clock, Buddy,<br/>Now Playing, Volume, Battery, Discord]
     C --> D[PockKit<br/>widget base classes]
     B --> E[Private Touch Bar API<br/>DFRFoundation, system-modal row]
     E --> F[(TouchBarServer)]
@@ -186,6 +201,7 @@ flowchart LR
     C -. local socket, opt-in .-> J
     C -. HTTPS sign-in, opt-in .-> K[(discord.com)]
     C -. HTTPS covers, opt-in .-> L[(i.scdn.co)]
+    C -. HTTPS lyrics, opt-in .-> M[(lrclib.net)]
 ```
 
 The app is one menu-bar process. Its widgets are compiled in and listed in `App/Widgets/BuiltInWidgets.swift`; nothing is loaded from disk.
@@ -197,7 +213,7 @@ macOS has no public API for a Touch Bar row that stays in every app. The app pre
 Details that matter:
 - **All private calls live in `App/Private/`.** Everything else uses public API.
 - **A missing Touch Bar is not an error.** With the lid closed, on an external display only, or while `TouchBarServer` restarts, the app skips presenting the row instead of crashing. If the row doesn't come back, use Relaunch Touch Bar… (see [Troubleshooting](#troubleshooting)).
-- **Nothing runs off screen.** The clock, buddy, Now Playing, Volume and Discord start only while the row is visible and stop when it is hidden.
+- **Nothing runs off screen.** The clock, buddy, Now Playing, Volume, Battery and Discord start only while the row is visible and stop when it is hidden.
 - Because it uses undocumented API, a macOS update can break it, and it can't be sold on the Mac App Store.
 
 ### Now Playing: talking to Spotify
@@ -228,7 +244,7 @@ Asleep wins over muted, and muted over music. The eyes stay red in every awake m
 
 ### Design decisions
 
-- **The type comes from the art.** [Silkscreen](https://github.com/googlefonts/silkscreen), drawn on a 2 × 2 pixel grid so the edges stay crisp on the 2170 × 60 px bar.
+- **The type comes from the art.** [Silkscreen](https://github.com/googlefonts/silkscreen), drawn on a 2 × 2 pixel grid so the edges stay crisp on the 2170 × 60 px bar. Letters Silkscreen doesn't have (Arabic, Hebrew and others) fall back to the system font rather than showing `?`.
 - **One accent colour.** Everything is violet and lavender (`#5A3FB0`, `#B7A3FF`, `#BBAAF5`). Red (`#FF2E3A`) marks only what is live or changing: the clock's seconds, running-app dots, the progress line, the volume bar while it moves, Discord's mic while it is live, the speaking dot, and the buddy's eyes.
 - **No boxes.** No bezels, borders or filled panels around widgets; the glyphs sit on the black bar.
 - **Every icon-only control has a name**, shown in the Touch Bar customization palette and read by VoiceOver.
@@ -243,6 +259,7 @@ Asleep wins over muted, and muted over music. The eyes stay red in every awake m
 | Widgets on or off | Preferences › Widgets | `disabledWidgets` |
 | Launcher apps and their order | Manage widgets… › Launcher | `launcherApps` |
 | Spotify album covers (off by default) | Manage widgets… › Now Playing | `spotifyCoversEnabled` |
+| Lyrics lookup (off by default) | Manage widgets… › Now Playing › Show lyrics | `nowPlayingLyricsEnabled` |
 | Discord voice status (off by default) | Manage widgets… › Discord › Show voice channel | `discordVoiceStatusEnabled` |
 | Discord client ID and redirect URI | Manage widgets… › Discord | `discordClientID`, `discordRedirectURI` (the sign-in token is in the keychain, not in defaults) |
 | Allow blank Touch Bar | Preferences › General | `allowBlankTouchBar` |
@@ -258,6 +275,7 @@ Asleep wins over muted, and muted over music. The eyes stay red in every awake m
 | **Esc does nothing** | Allow the app in System Settings › Privacy & Security › Accessibility. After an update, remove it from that list and add it again. |
 | **Now Playing is blank** | It shows only Spotify, and only while a track is playing or paused. If it shows **ALLOW**, tap it and turn on Spotify for Touchbar Customizations in Privacy & Security › Automation. |
 | **Now Playing shows `?` instead of a cover** | Covers are on, but the cover isn't ready yet or couldn't be fetched (no internet, or a firewall blocking `i.scdn.co`). |
+| **No lyrics button** | Turn on Manage widgets… › Now Playing › Show lyrics. The button appears only when LRCLIB has timed lyrics for the song; a song without them, or a lookup LRCLIB refused, gets none. Its spot stays empty so the row doesn't move. |
 | **Discord shows only its icon** | The mute and deafen buttons appear only during a call. If **Manage widgets… › Discord** says **NEEDS ACCESSIBILITY**, use its button to allow the app. Discord's interface must be in English. |
 | **Discord's mic or headphones are dim** | The app couldn't read that button's label from Discord. A dim button does nothing; it comes back when Discord shows a label it knows. |
 | **Discord isn't on the row** | It is not in the default row. Drag it in with **Customize row…**. If Discord is not installed, the widget takes no room and the pane says **DISCORD NOT FOUND**. |
@@ -271,7 +289,7 @@ Asleep wins over muted, and muted over music. The eyes stay red in every awake m
 App/                      the app: menu bar, preferences, row controller
 ├── Private/              the only place with private API (DFRFoundation, system-modal row)
 ├── Look/                 palette, pixel font, pixel text and controls
-├── Widgets/              BuiltInWidgets registry; BuiltIn/ holds the seven widgets
+├── Widgets/              BuiltInWidgets registry; BuiltIn/ holds the eight widgets
 ├── UI/                   preferences, menus, Touch Bar controllers, English strings
 └── Bundle/               Info.plist, entitlements, assets, Credits.rtf
 Relaunch/                 helper that relaunches the app

@@ -43,6 +43,8 @@ final class FakeNowPlayingSource: NowPlayingSourcing {
 		commands.append(command)
 	}
 
+	func refreshNow() {}
+
 	func set(_ state: NowPlayingState) {
 		self.state = state
 		handlers.values.forEach { $0(state) }
@@ -184,8 +186,9 @@ final class NowPlayingWidgetTests: XCTestCase {
 		activity.update(rowVisible: active, locked: false, screensAsleep: false, touchBarAvailable: true)
 	}
 
-	private func track(title: String = "Bohemian Rhapsody", position: TimeInterval = 259, duration: TimeInterval = 354) -> NowPlayingTrack {
-		return NowPlayingTrack(id: "spotify:track:a", title: title, artist: "Queen", album: "A Night at the Opera",
+	private func track(title: String = "Bohemian Rhapsody", artist: String = "Queen", position: TimeInterval = 259,
+					   duration: TimeInterval = 354) -> NowPlayingTrack {
+		return NowPlayingTrack(id: "spotify:track:a", title: title, artist: artist, album: "A Night at the Opera",
 							   artworkURL: nil, duration: duration, position: position)
 	}
 
@@ -237,48 +240,69 @@ final class NowPlayingWidgetTests: XCTestCase {
 		XCTAssertEqual(widget.view.fittingSize.width, 0)
 	}
 
+	/// The widget's widths never change (`RowBudget` counts them); the controls' room comes
+	/// out of the text window.
 	func testWidthsMatchTheBudget() {
-		XCTAssertEqual(NowPlayingWidget.width(textWindow: 116), 186)
-		XCTAssertEqual(NowPlayingWidget.width(textWindow: 100), 170)
-		XCTAssertEqual(NowPlayingWidget.width(textWindow: 260), 330)
-		XCTAssertEqual(NowPlayingWidget.width(textWindow: 260, coversOn: true), 366)
+		XCTAssertEqual(NowPlayingWidget.width(layout: .withControlStrip, launcherApps: 6, coversOn: false), 186)
+		XCTAssertEqual(NowPlayingWidget.width(layout: .withControlStrip, launcherApps: 8, coversOn: false), 170)
+		XCTAssertEqual(NowPlayingWidget.width(layout: .fullWidth, launcherApps: 6, coversOn: false), 330)
+		XCTAssertEqual(NowPlayingWidget.width(layout: .fullWidth, launcherApps: 6, coversOn: false, voiceStatusOn: true), 222)
+		XCTAssertEqual(NowPlayingWidget.width(layout: .fullWidth, launcherApps: 6, coversOn: true), 366)
+		XCTAssertEqual(NowPlayingWidget.width(layout: .withControlStrip, launcherApps: 6, coversOn: true), 222)
+		XCTAssertEqual(NowPlayingWidget.width(layout: .withControlStrip, launcherApps: 8, coversOn: true), 206)
 	}
 
-	/// Every combination: full width is 260 pt; next to the Control Strip 116 pt, or 100 pt
-	/// with 8 or more Launcher apps, covers on or off.
-	func testTextWindowTable() {
-		for covers in [false, true] {
+	/// Gary: one touch pressed two controls. Each of ⏮ ⏯ ⏭ ♪ gets a 40 pt target where the
+	/// text window can keep 66 pt; otherwise the window is 66 pt and the four share the rest.
+	/// Every layout: the window, the 8 pt gap and four targets add up to the unchanged width.
+	func testTextWindowAndTargetsPerLayout() {
+		let rows: [(LayoutStyle, Int, Bool, CGFloat, CGFloat, CGFloat)] = [
+			// layout, apps, voice status, width, text window, target
+			(.fullWidth, 6, false, 330, 162, 40),
+			(.fullWidth, 6, true, 222, 66, 37),
+			(.withControlStrip, 6, false, 186, 66, 28),
+			(.withControlStrip, 8, false, 170, 66, 24)
+		]
+		for (layout, apps, voice, width, window, target) in rows {
+			let controls = NowPlayingWidget.controls(layout: layout, launcherApps: apps, voiceStatusOn: voice)
+			XCTAssertEqual(controls, NowPlayingWidget.Controls(textWindow: window, target: target), "\(layout) \(apps) \(voice)")
+			XCTAssertEqual(window + 8 + 4 * target, width)
+			XCTAssertEqual(NowPlayingWidget.width(layout: layout, launcherApps: apps, coversOn: false, voiceStatusOn: voice), width)
+		}
+		// The floor holds in every layout, covers on or off; voice status only matters in full width.
+		for layout in [LayoutStyle.fullWidth, .withControlStrip] {
 			for apps in [0, 6, 7, 8, 9, 20] {
-				XCTAssertEqual(NowPlayingWidget.textWindow(layout: .fullWidth, launcherApps: apps, coversOn: covers), 260,
-							   "full width, \(apps) apps, covers \(covers)")
-				XCTAssertEqual(NowPlayingWidget.textWindow(layout: .withControlStrip, launcherApps: apps, coversOn: covers),
-							   apps >= 8 ? 100 : 116, "control strip, \(apps) apps, covers \(covers)")
+				for voice in [false, true] {
+					for covers in [false, true] {
+						let window = NowPlayingWidget.textWindow(layout: layout, launcherApps: apps, coversOn: covers,
+																 voiceStatusOn: voice)
+						XCTAssertGreaterThanOrEqual(window, NowPlayingWidget.minTextWindow)
+						XCTAssertEqual(window, layout == .fullWidth && !voice ? 162 : 66)
+					}
+				}
 			}
 		}
+		// Computed, not tabled: any span shares the same way.
+		XCTAssertEqual(NowPlayingWidget.controls(span: 400), NowPlayingWidget.Controls(textWindow: 232, target: 40))
+		XCTAssertEqual(NowPlayingWidget.controls(span: 114), NowPlayingWidget.Controls(textWindow: 66, target: 10))
 	}
 
-	/// While Discord's voice status is on, the full-width text window is 152 pt (spec A4);
-	/// next to the Control Strip nothing changes. The widget follows the switch live.
+	/// While Discord's voice status is on, the full-width window is 66 pt and the targets 37 pt;
+	/// the widget follows the switch live.
 	func testTextWindowShrinksWhileVoiceStatusOn() {
-		XCTAssertEqual(NowPlayingWidget.voiceStatusTextWindow, 152)
-		for covers in [false, true] {
-			for apps in [0, 6, 8] {
-				XCTAssertEqual(NowPlayingWidget.textWindow(layout: .fullWidth, launcherApps: apps, coversOn: covers,
-														   voiceStatusOn: true), 152)
-				XCTAssertEqual(NowPlayingWidget.textWindow(layout: .withControlStrip, launcherApps: apps,
-														   coversOn: covers, voiceStatusOn: true), apps >= 8 ? 100 : 116)
-			}
-		}
 		layout = .fullWidth
 		let widget = activeWidget(.playing(coverTrack()))
-		XCTAssertEqual(widget.progressView.frame.width, 260)
+		XCTAssertEqual(widget.progressView.frame.width, 162)
+		XCTAssertEqual(widget.playPauseButton.frame.width, 40)
 		Preferences[.discordVoiceStatusEnabled] = true
 		center.post(name: .discordVoiceStatusDidChange, object: nil)
-		XCTAssertEqual(widget.progressView.frame.width, 152)
+		XCTAssertEqual(widget.progressView.frame.width, 66)
+		XCTAssertEqual(widget.playPauseButton.frame.width, 37)
 		XCTAssertEqual(widget.view.fittingSize.width, 330 - 108)
+		XCTAssertEqual(widget.lyricsButton.frame.maxX, 222)
 		Preferences[.discordVoiceStatusEnabled] = false
 		center.post(name: .discordVoiceStatusDidChange, object: nil)
-		XCTAssertEqual(widget.progressView.frame.width, 260)
+		XCTAssertEqual(widget.progressView.frame.width, 162)
 	}
 
 	func testFullWidthWidths() {
@@ -286,14 +310,15 @@ final class NowPlayingWidgetTests: XCTestCase {
 		launcherApps = 8
 		let widget = activeWidget(.playing(coverTrack()))
 		XCTAssertEqual(widget.view.fittingSize.width, 330)
-		XCTAssertEqual(widget.progressView.frame.width, 260)
-		XCTAssertEqual(widget.nextButton.frame.maxX, 330)
+		XCTAssertEqual(widget.progressView.frame.width, 162)
+		XCTAssertEqual(widget.lyricsButton.frame.maxX, 330)
 		coversOn = true
 		let covered = activeWidget(.playing(coverTrack()))
 		XCTAssertEqual(covered.view.fittingSize.width, 366)
-		XCTAssertEqual(covered.progressView.frame.width, 260)
+		XCTAssertEqual(covered.progressView.frame.width, 162)
+		XCTAssertEqual(covered.lyricsButton.frame.maxX, 366)
 		mute.set(true)
-		XCTAssertEqual(covered.progressView.frame.width, 236, "the mute glyph takes 24 pt from the window")
+		XCTAssertEqual(covered.progressView.frame.width, 138, "the mute glyph takes 24 pt from the window")
 	}
 
 	/// Changing the layout in Preferences re-lays the widget out without a new one.
@@ -303,12 +328,12 @@ final class NowPlayingWidgetTests: XCTestCase {
 		layout = .fullWidth
 		center.post(name: .shouldReloadRow, object: nil)
 		XCTAssertEqual(widget.view.fittingSize.width, 330)
-		XCTAssertEqual(widget.progressView.frame.width, 260)
-		XCTAssertEqual(widget.nextButton.frame.maxX, 330)
+		XCTAssertEqual(widget.progressView.frame.width, 162)
+		XCTAssertEqual(widget.lyricsButton.frame.maxX, 330)
 		layout = .withControlStrip
 		center.post(name: .shouldReloadRow, object: nil)
 		XCTAssertEqual(widget.view.fittingSize.width, 186)
-		XCTAssertEqual(widget.nextButton.frame.maxX, 186)
+		XCTAssertEqual(widget.lyricsButton.frame.maxX, 186)
 	}
 
 	// MARK: Controls
@@ -325,23 +350,69 @@ final class NowPlayingWidgetTests: XCTestCase {
 		XCTAssertEqual(widget.customizationLabel, "Now Playing")
 	}
 
-	/// Each button is a 24 x 30 pt hit area centred on its 14 pt glyph.
-	func testButtonHitAreas() {
-		let widget = activeWidget(.playing(track()))
-		let buttons = [widget.previousButton, widget.playPauseButton, widget.nextButton]
-		// The hit areas tile the controls: from the end of the text window to the edge.
-		XCTAssertEqual(buttons.map(\.frame.minX), [116, 143, 167])
-		XCTAssertEqual(buttons.map(\.frame.maxX), [143, 167, 186])
-		XCTAssertTrue(buttons.allSatisfy { $0.frame.minY == 0 && $0.frame.height == 30 })
-		XCTAssertEqual(widget.playPauseButton.frame.width, 24)
-		// The glyphs stay where the mock puts them: x = 124, 148, 172 pt, y = 8 pt.
-		let glyphs = buttons.map { $0.convert($0.glyphView.frame, to: widget.view) }
-		XCTAssertEqual(glyphs.map(\.minX), [124, 148, 172])
-		XCTAssertTrue(glyphs.allSatisfy { $0.minY == 8 && $0.width == 14 && $0.height == 14 })
-		for (button, glyph) in zip(buttons, glyphs) {
-			XCTAssertTrue(button.frame.contains(glyph))
+	/// The four hit frames in each layout: equal, adjacent, non-overlapping, full height, from
+	/// 8 pt after the text window to the widget's end, each glyph centred in its own.
+	func testButtonHitAreas() throws {
+		for (style, voice, start, target) in [(LayoutStyle.withControlStrip, false, CGFloat(74), CGFloat(28)),
+											  (.fullWidth, false, 170, 40), (.fullWidth, true, 74, 37)] {
+			layout = style
+			Preferences[.discordVoiceStatusEnabled] = voice
+			let widget = activeWidget(.playing(track()))
+			let buttons = [widget.previousButton, widget.playPauseButton, widget.nextButton,
+						   try XCTUnwrap(widget.lyricsButton as? NowPlayingGlyphButton)]
+			let name = "\(style) voice \(voice)"
+			XCTAssertEqual(buttons.map(\.frame.minX), (0..<4).map { start + CGFloat($0) * target }, name)
+			XCTAssertTrue(buttons.allSatisfy { $0.frame.width == target && $0.frame.minY == 0 && $0.frame.height == 30 }, name)
+			for (left, right) in zip(buttons, buttons.dropFirst()) {
+				XCTAssertEqual(left.frame.maxX, right.frame.minX, name)
+				XCTAssertTrue(left.frame.intersection(right.frame).isEmpty, name)
+			}
+			XCTAssertEqual(buttons.last?.frame.maxX, widget.view.fittingSize.width, name)
+			for button in buttons {
+				let glyph = button.glyphView.frame
+				XCTAssertEqual(glyph.midX, target / 2, name)
+				XCTAssertEqual(glyph.midY, 15, name)
+			}
+			XCTAssertTrue(buttons.dropLast().allSatisfy { $0.glyphView.frame.size == NSSize(width: 18, height: 18) }, name)
 		}
-		XCTAssertTrue(buttons.allSatisfy { $0.frame.maxX <= widget.view.fittingSize.width })
+		Preferences[.discordVoiceStatusEnabled] = false
+	}
+
+	/// A touch at either edge of a hit area belongs to that button only (the ♪ is checked both
+	/// hidden and showing in `NowPlayingLyricsTests`).
+	func testTouchAtEachEdgeHitsOneButton() throws {
+		for style in [LayoutStyle.withControlStrip, .fullWidth] {
+			layout = style
+			let widget = activeWidget(.playing(track()))
+			widget.view.layoutSubtreeIfNeeded()
+			let buttons: [NSView] = [widget.previousButton, widget.playPauseButton, widget.nextButton, widget.lyricsButton]
+			for button in buttons {
+				for x in [button.frame.minX, button.frame.maxX - 0.5] {
+					let point = widget.view.convert(NSPoint(x: x, y: 15), to: widget.view.superview)
+					let hit = widget.view.hitTest(point)
+					if button.isHidden {
+						// The ♪ without lyrics: its reserved area presses nothing, not a neighbour.
+						XCTAssertFalse(buttons.contains { $0 === hit }, "\(style) x \(x)")
+					} else {
+						XCTAssertTrue(hit === button, "\(style) x \(x)")
+					}
+					XCTAssertEqual(buttons.filter { $0.frame.contains(NSPoint(x: x, y: 15)) }.count, 1, "\(style) x \(x)")
+				}
+			}
+		}
+	}
+
+	/// The transport glyphs are 9 x 9 `#`/`.` rows, drawn at 2 pt per pixel (never scaled).
+	func testTransportGlyphsAreNineByNine() {
+		for rows in [NowPlayingGlyphs.previous, NowPlayingGlyphs.next, NowPlayingGlyphs.play, NowPlayingGlyphs.pause] {
+			XCTAssertEqual(rows.count, 9)
+			XCTAssertTrue(rows.allSatisfy { $0.count == 9 })
+			XCTAssertEqual(NowPlayingGlyphs.image(rows, color: Palette.lavender).size, NSSize(width: 18, height: 18))
+		}
+		// Mirror images of each other.
+		XCTAssertEqual(NowPlayingGlyphs.previous.map { String($0.reversed()) }, NowPlayingGlyphs.next)
+		// The muted speaker, shared with Volume, keeps its 7 x 7 size.
+		XCTAssertEqual(NowPlayingGlyphs.image(NowPlayingGlyphs.mute, color: Palette.lavender).size, NSSize(width: 14, height: 14))
 	}
 
 	func testPlayPauseGlyphShowsTheAction() {
@@ -433,16 +504,16 @@ final class NowPlayingWidgetTests: XCTestCase {
 	func testMuteGlyphFollowsInjectedSource() {
 		let widget = activeWidget(.playing(track()))
 		XCTAssertTrue(widget.muteView.isHidden)
-		XCTAssertEqual(widget.visibleTextWindow, 116)
+		XCTAssertEqual(widget.visibleTextWindow, 66)
 		mute.set(true)
 		XCTAssertFalse(widget.muteView.isHidden)
-		XCTAssertEqual(widget.visibleTextWindow, 92)
-		XCTAssertEqual(widget.progressView.frame.width, 92, "the line ends at the text window")
-		XCTAssertEqual(widget.muteView.frame.minX, 100)
-		XCTAssertLessThanOrEqual(widget.titleLabel.frame.maxX, 92)
+		XCTAssertEqual(widget.visibleTextWindow, 42)
+		XCTAssertEqual(widget.progressView.frame.width, 42, "the line ends at the text window")
+		XCTAssertEqual(widget.muteView.frame.minX, 50)
+		XCTAssertLessThanOrEqual(widget.titleLabel.frame.maxX, 42)
 		mute.set(false)
 		XCTAssertTrue(widget.muteView.isHidden)
-		XCTAssertEqual(widget.visibleTextWindow, 116)
+		XCTAssertEqual(widget.visibleTextWindow, 66)
 	}
 
 	func testMutedAtStartShowsGlyph() {
@@ -458,14 +529,133 @@ final class NowPlayingWidgetTests: XCTestCase {
 		XCTAssertEqual(NowPlayingWidget.displayText("Café 😀!"), "CAFÉ ?!")
 		XCTAssertEqual(NowPlayingWidget.displayText(""), "")
 		let widget = activeWidget(.playing(track(title: "Hello ☃")))
-		XCTAssertEqual(widget.shownTitle, "HELLO ?")
+		XCTAssertEqual(widget.shownTitle, "Hello ☃", "a character Silkscreen lacks switches the label to the system font")
 		XCTAssertEqual(widget.shownArtist, "QUEEN")
+	}
+
+	// MARK: Non-Latin text (made-up titles only)
+
+	private let arabicTitle = "أغنية تجريبية"
+	private let arabicArtist = "فنان"
+
+	func testArabicTitleUsesTheSystemFontWithoutQuestionMarks() {
+		let label = NowPlayingWidget.labelText(arabicTitle)
+		XCTAssertEqual(label, .system(arabicTitle))
+		XCTAssertTrue(label.isRightToLeft)
+		XCTAssertFalse(label.string.contains("?"))
+		let widget = activeWidget(.playing(track(title: arabicTitle, artist: arabicArtist)))
+		XCTAssertEqual(widget.shownTitle, arabicTitle)
+		XCTAssertEqual(widget.shownArtist, arabicArtist)
+		XCTAssertTrue(widget.titleLabel.isRightToLeft)
+		XCTAssertTrue(widget.artistLabel.isRightToLeft)
+		XCTAssertEqual(widget.view.accessibilityValue() as? String, "\(arabicTitle), \(arabicArtist)")
+	}
+
+	func testSystemFontLabelsStayInsideTheLabelHeight() throws {
+		for line in [NowPlayingWidget.LabelLine.title, .artist] {
+			let height = NowPlayingWidget.systemLabelHeight(line)
+			for text in [arabicTitle, arabicArtist, "أُغْنِيَّةٌ تَجْرِيبِيَّةٌ", "مرحبا يا صديقي العزيز", "Hello ☃", "Ünïcödé 😀 jg"] {
+				let image = NowPlayingWidget.labelImage(.system(text), color: Palette.nearWhite, line: line)
+				XCTAssertEqual(image.size.height, height, text)
+				XCTAssertGreaterThan(image.size.width, 0, text)
+				// The ink is inside the image: the font shrinks or the baseline moves rather than clip.
+				let ink = try XCTUnwrap(NowPlayingWidget.systemInk(text, line: line), text)
+				XCTAssertGreaterThanOrEqual(ink.minY, 0, text)
+				XCTAssertLessThanOrEqual(ink.maxY, height, text)
+				XCTAssertGreaterThanOrEqual(ink.minX, 0, text)
+				XCTAssertLessThanOrEqual(ink.maxX, image.size.width, text)
+			}
+		}
+	}
+
+	/// Gary: "make the arabic larger ... in song names". System-font labels are sized by
+	/// their ink and get a little more height than the 12 pt pixel labels: the title from
+	/// y 15.5 to 29 (13.5 pt), the artist from 2.5 to 15.5 (13 pt), so the stack never overlaps,
+	/// stays 1 pt under the top edge and 0.5 pt above the progress line.
+	func testArabicLabelsAreLargerAndStillStack() throws {
+		let title = try XCTUnwrap(NowPlayingWidget.systemInk(arabicTitle, line: .title))
+		let artist = try XCTUnwrap(NowPlayingWidget.systemInk(arabicArtist, line: .artist))
+		// Before: about 11 pt of type, ink no taller than 12 pt.
+		XCTAssertGreaterThanOrEqual(title.height, 13)
+		XCTAssertGreaterThanOrEqual(artist.height, 11.5)
+		let widget = activeWidget(.playing(track(title: arabicTitle, artist: arabicArtist)))
+		XCTAssertEqual(widget.titleLabel.frame.minY, 15.5)
+		XCTAssertEqual(widget.titleLabel.frame.height, 13.5)
+		XCTAssertEqual(widget.artistLabel.frame.minY, 2.5)
+		XCTAssertEqual(widget.artistLabel.frame.height, 13)
+		XCTAssertLessThanOrEqual(widget.titleLabel.frame.maxY, 29)
+		XCTAssertLessThanOrEqual(widget.artistLabel.frame.maxY, widget.titleLabel.frame.minY)
+		XCTAssertGreaterThanOrEqual(widget.artistLabel.frame.minY, widget.progressView.frame.maxY + 0.5)
+		// A Latin title next to an Arabic artist keeps the pixel label's place.
+		source.set(.playing(track(title: "Bohemian Rhapsody", artist: arabicArtist)))
+		XCTAssertEqual(widget.titleLabel.frame.minY, 16)
+		XCTAssertEqual(widget.titleLabel.frame.height, 12)
+		XCTAssertEqual(widget.artistLabel.frame.minY, 2.5)
+	}
+
+	func testLatinTitleKeepsThePixelLook() throws {
+		let label = NowPlayingWidget.labelText("Bohemian Rhapsody")
+		XCTAssertEqual(label, .pixel("BOHEMIAN RHAPSODY"))
+		XCTAssertFalse(label.isRightToLeft)
+		let widget = activeWidget(.playing(track()))
+		XCTAssertEqual(widget.shownTitle, "BOHEMIAN RHAPSODY")
+		XCTAssertFalse(widget.titleLabel.isRightToLeft)
+		let before = PixelText.image("BOHEMIAN RHAPSODY", font: .regular, pointsPerPixel: 2, color: Palette.nearWhite,
+									 descenderRows: PixelText.descenderRows)
+		let shown = try XCTUnwrap(widget.titleLabel.textImage)
+		XCTAssertEqual(shown.size, before.size)
+		XCTAssertEqual(shown.tiffRepresentation, before.tiffRepresentation, "same pixels as before the fix")
+	}
+
+	func testMixedTextUsesTheSystemFontForTheWholeLabel() {
+		XCTAssertEqual(NowPlayingWidget.labelText("Café 😀!"), .system("Café 😀!"))
+		XCTAssertEqual(NowPlayingWidget.labelText("Love أغنية"), .system("Love أغنية"))
+		XCTAssertFalse(NowPlayingWidget.labelText("Love أغنية").isRightToLeft, "the first strong letter is Latin")
+		XCTAssertEqual(NowPlayingWidget.labelText("Café!"), .pixel("CAFÉ!"))
+	}
+
+	func testEmptyAndWhitespaceTextStayPixelText() {
+		XCTAssertEqual(NowPlayingWidget.labelText(""), .pixel(""))
+		XCTAssertEqual(NowPlayingWidget.labelText("   "), .pixel("   "))
+		XCTAssertEqual(NowPlayingWidget.labelText("\t"), .pixel(NowPlayingWidget.displayText("\t")))
+	}
+
+	func testLongArabicTitleScrolls() {
+		let long = String(repeating: arabicTitle + " ", count: 6)
+		let widget = activeWidget(.playing(track(title: long, artist: arabicArtist)))
+		XCTAssertEqual(widget.titleLabel.frame.width, 66)
+		XCTAssertTrue(widget.titleLabel.isScrolling)
+		XCTAssertTrue(widget.titleLabel.isRightToLeft)
+	}
+
+	/// Opt-in preview of the widget with a made-up Arabic track, at 2x.
+	func testWritesArabicPreviewWhenAsked() throws {
+		guard let dir = ProcessInfo.processInfo.environment["LYRICS_PREVIEW_DIR"] else {
+			throw XCTSkip("Set TEST_RUNNER_LYRICS_PREVIEW_DIR to write previews")
+		}
+		try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+		layout = .fullWidth
+		let widget = activeWidget(.playing(track(title: arabicTitle, artist: arabicArtist)))
+		let view = try XCTUnwrap(widget.view)
+		view.frame = NSRect(x: 0, y: 0, width: NowPlayingWidget.wideSpan, height: 30)
+		view.layoutSubtreeIfNeeded()
+		let width = Int(view.bounds.width)
+		let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width * 2, pixelsHigh: 60,
+			bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .calibratedRGB,
+			bitmapFormat: [], bytesPerRow: 0, bitsPerPixel: 0))
+		rep.size = view.bounds.size
+		let ctx = try XCTUnwrap(NSGraphicsContext(bitmapImageRep: rep))
+		ctx.cgContext.setFillColor(NSColor.black.cgColor)
+		ctx.cgContext.fill(CGRect(origin: .zero, size: view.bounds.size))
+		view.cacheDisplay(in: view.bounds, to: rep)
+		let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+		try png.write(to: URL(fileURLWithPath: dir + "/nowplaying-arabic.png"))
 	}
 
 	func testLongTitleScrollsOnlyWhileActiveAndNeverWithReduceMotion() {
 		let long = String(repeating: "Bohemian Rhapsody ", count: 4)
 		let widget = activeWidget(.playing(track(title: long)))
-		XCTAssertEqual(widget.titleLabel.frame.width, 116)
+		XCTAssertEqual(widget.titleLabel.frame.width, 66)
 		XCTAssertTrue(widget.titleLabel.isScrolling)
 		setActive(false)
 		XCTAssertFalse(widget.titleLabel.isScrolling)
@@ -480,7 +670,7 @@ final class NowPlayingWidgetTests: XCTestCase {
 	func testShortTitleIsLeftAligned() {
 		let widget = activeWidget(.playing(track(title: "Hi")))
 		XCTAssertEqual(widget.titleLabel.frame.minX, 0)
-		XCTAssertLessThan(widget.titleLabel.frame.width, 116)
+		XCTAssertLessThan(widget.titleLabel.frame.width, 66)
 	}
 
 	// MARK: Pixels
@@ -524,8 +714,8 @@ final class NowPlayingWidgetTests: XCTestCase {
 		XCTAssertEqual(widget.titleLabel.frame.height, 12)
 		XCTAssertEqual(widget.titleLabel.stringSize.height, 12)
 		let rep = try render(widget)
-		let title = inkRows(rep, color: Palette.nearWhite, x0: 0, x1: 116)
-		let artist = inkRows(rep, color: Palette.lavender, x0: 0, x1: 116)
+		let title = inkRows(rep, color: Palette.nearWhite, x0: 0, x1: 66)
+		let artist = inkRows(rep, color: Palette.lavender, x0: 0, x1: 66)
 		XCTAssertEqual(title.first, 4, "title cap top at y=2 pt")
 		XCTAssertEqual(title.last, 27, "Q tail and underscore at y=12..14 pt")
 		XCTAssertEqual(artist.first, 30, "artist cap top at y=15 pt")
@@ -535,26 +725,26 @@ final class NowPlayingWidgetTests: XCTestCase {
 	func testCapTopsAndProgressLandOnTheMockup() throws {
 		let widget = activeWidget(.playing(track()))
 		let rep = try render(widget)
-		let title = inkRows(rep, color: Palette.nearWhite, x0: 0, x1: 116)
-		let artist = inkRows(rep, color: Palette.lavender, x0: 0, x1: 116)
+		let title = inkRows(rep, color: Palette.nearWhite, x0: 0, x1: 66)
+		let artist = inkRows(rep, color: Palette.lavender, x0: 0, x1: 66)
 		XCTAssertEqual(title.first, 4, "title cap top at y=2 pt")
 		XCTAssertEqual(title.last, 23)
 		XCTAssertEqual(artist.first, 30, "artist cap top at y=15 pt")
 		XCTAssertEqual(artist.last, 53, "QUEEN's Q tail sits in the descender row")
-		XCTAssertEqual(inkRows(rep, color: Palette.red, x0: 0, x1: 116), [56, 57], "progress at y=28 pt, 1 pt tall")
-		XCTAssertEqual(inkRows(rep, color: Palette.hoodShade, x0: 0, x1: 116), [56, 57])
-		let glyphs = inkRows(rep, color: Palette.lavender, x0: 124, x1: 186)
-		XCTAssertEqual(glyphs.first, 16, "glyph rows y=8..22 pt")
-		XCTAssertEqual(glyphs.last, 43)
+		XCTAssertEqual(inkRows(rep, color: Palette.red, x0: 0, x1: 66), [56, 57], "progress at y=28 pt, 1 pt tall")
+		XCTAssertEqual(inkRows(rep, color: Palette.hoodShade, x0: 0, x1: 66), [56, 57])
+		let glyphs = inkRows(rep, color: Palette.lavender, x0: 74, x1: 186)
+		XCTAssertEqual(glyphs.first, 12, "glyph rows y=6..24 pt")
+		XCTAssertEqual(glyphs.last, 47)
 		// The long title is clipped at the window: past it, near-white is only the pause glyph.
-		XCTAssertEqual(inkRows(rep, color: Palette.nearWhite, x0: 116, x1: 186).first, 16)
+		XCTAssertEqual(inkRows(rep, color: Palette.nearWhite, x0: 66, x1: 186).first, 12)
 	}
 
 	func testPausedColours() throws {
 		let widget = activeWidget(.paused(track()))
 		let rep = try render(widget)
 		XCTAssertTrue(inkRows(rep, color: Palette.red, x0: 0, x1: 186).isEmpty, "red only while playing")
-		XCTAssertEqual(inkRows(rep, color: Palette.faceShade, x0: 0, x1: 116).last, 57, "dim text and dim fill")
+		XCTAssertEqual(inkRows(rep, color: Palette.faceShade, x0: 0, x1: 66).last, 57, "dim text and dim fill")
 	}
 
 	// MARK: Lifecycle
@@ -775,25 +965,24 @@ final class NowPlayingWidgetTests: XCTestCase {
 		XCTAssertEqual(widget.view.fittingSize.width, 222)
 		XCTAssertEqual(widget.titleLabel.frame.minX, 36)
 		XCTAssertEqual(widget.progressView.frame.minX, 36)
-		XCTAssertEqual(widget.progressView.frame.width, 116)
-		XCTAssertEqual([widget.previousButton, widget.playPauseButton, widget.nextButton].map(\.frame.minX), [152, 179, 203])
-		XCTAssertEqual(widget.nextButton.frame.maxX, 222)
-		XCTAssertEqual(NowPlayingWidget.width(textWindow: 116, coversOn: true), 222)
-		XCTAssertEqual(NowPlayingWidget.width(textWindow: 100, coversOn: true), 206)
-		XCTAssertEqual(NowPlayingWidget.width(textWindow: 116, coversOn: false), 186)
+		XCTAssertEqual(widget.progressView.frame.width, 66)
+		XCTAssertEqual([widget.previousButton, widget.playPauseButton, widget.nextButton, widget.lyricsButton].map(\.frame.minX),
+					   [110, 138, 166, 194])
+		XCTAssertEqual(widget.lyricsButton.frame.maxX, 222)
 	}
 
-	/// Eight Launcher apps with covers on: the 100 pt text window.
+	/// Eight Launcher apps with covers on: the 66 pt text window.
 	func testEightLauncherAppsNarrowTheWindow() {
 		coversOn = true
 		launcherApps = 8
 		let widget = activeWidget(.playing(coverTrack()))
 		XCTAssertEqual(widget.view.fittingSize.width, 206)
-		XCTAssertEqual(widget.progressView.frame.width, 100)
-		XCTAssertEqual(widget.nextButton.frame.maxX, 206)
+		XCTAssertEqual(widget.progressView.frame.width, 66)
+		XCTAssertEqual(widget.lyricsButton.frame.maxX, 206)
+		XCTAssertEqual(widget.lyricsButton.frame.width, 24)
 		coversOn = false
 		let plain = activeWidget(.playing(coverTrack()))
-		XCTAssertEqual(plain.view.fittingSize.width, 170, "covers off: 100 pt too")
+		XCTAssertEqual(plain.view.fittingSize.width, 170, "covers off: 66 pt too")
 	}
 
 	/// The Preferences switch and the Launcher list take effect without a new widget.

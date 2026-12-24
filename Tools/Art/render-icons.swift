@@ -368,6 +368,38 @@ do { // `--task17 [assetsDir]`
     renderTask17Art(assets: dir); exit(0)
   }
 }
+// MARK: battery glyph preview (--battery <dir>): the pixel art only, 2 px per pt, on black.
+// Mirrors App/Widgets/BuiltIn/Battery/BatteryGlyphs.swift (8 x 7 battery, 5 x 5 interior, 3 x 5 bolt).
+// The numbers need Silkscreen, so the full views are rendered by BatteryGlyphsTests.
+do {
+  let a = Array(CommandLine.arguments.dropFirst())
+  if let i = a.firstIndex(of: "--battery") {
+    guard i + 1 < a.count else { fatalError("--battery needs a directory") }
+    let bolt = ["..#", ".#.", "###", ".#.", "#.."]
+    func battery(_ percent: Int) -> [String] {
+      let cols = percent == 0 ? 0 : max(1, (percent * 5 + 50) / 100)
+      let fill = String(repeating: "#", count: cols) + String(repeating: ".", count: 5 - cols)
+      return ["#######.", "#" + fill + "#.", "#" + fill + "##", "#" + fill + "##", "#" + fill + "##", "#" + fill + "#.", "#######."]
+    }
+    let lav: UInt32 = 0xbbaaf5, red: UInt32 = 0xff2e3a
+    // (percent, body colour, bolt colour)
+    let states: [(Int, UInt32, UInt32?)] = [(64, lav, nil), (18, red, nil), (7, red, nil), (40, lav, red), (100, lav, lav), (64, lav, nil)]
+    let cell = 4, pad = 8, slot = 12 * cell + 2 * pad
+    let c = Canvas(states.count * slot, 60, 0x000000)
+    for (n, st) in states.enumerated() {
+      let x0 = n * slot + pad
+      func draw(_ rows: [String], _ ox: Int, _ oy: Int, _ col: UInt32) {
+        for (y, r) in rows.enumerated() { for (x, ch) in r.enumerated() where ch == "#" {
+          c.fill(ox + x * cell, oy + y * cell, cell, cell, col) } }
+      }
+      draw(battery(st.0), x0 + 4 * cell, 60 - 16 - 7 * cell, st.1)
+      if let b = st.2 { draw(bolt, x0, 60 - 16 - 6 * cell, b) }
+    }
+    try! FileManager.default.createDirectory(atPath: a[i + 1], withIntermediateDirectories: true)
+    c.writePNG(a[i + 1] + "/battery-glyphs.png")
+    print("wrote battery-glyphs.png"); exit(0)
+  }
+}
 // ======================================================================
 // END menu-bar and app icons (--task17)
 // ======================================================================
