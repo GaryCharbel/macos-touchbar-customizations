@@ -70,6 +70,21 @@ internal class AppController: NSResponder {
 	internal var isVisible: Bool {
 		return rowController?.isVisible ?? false
 	}
+
+	/// The bar is up: the row is on screen, or a controller pushed over it (the lyrics view) is.
+	/// A push marks the row itself not visible, so `rowController?.isVisible` alone reads "down".
+	internal var isBarUp: Bool {
+		guard let row = rowController else {
+			return false
+		}
+		if row.isVisible {
+			return true
+		}
+		guard let top = navigationController?.visibleController, top !== row else {
+			return false
+		}
+		return top.isVisible
+	}
     
     internal private(set) var isLocked: Bool = false
     
@@ -81,10 +96,7 @@ internal class AppController: NSResponder {
         let notificationCenter = DistributedNotificationCenter.default()
         // listen for `screen is locked`
         notificationCenter.publisher(for: .init("com.apple.screenIsLocked")).sink { [weak self] _ in
-            Roger.debug("Screen is locked. Tearing down RowTouchBarController...")
-            self?.isLocked = true
-            self?.refreshRowActivity()
-            TouchBarHelper.markTouchBarAsDimmed(true)
+            self?.screenDidLock()
         }.store(in: &screenLockSubscriptions)
         // listen for `screen is unlocked`
         notificationCenter.publisher(for: .init("com.apple.screenIsUnlocked")).sink { [weak self] _ in
@@ -92,12 +104,32 @@ internal class AppController: NSResponder {
         }.store(in: &screenLockSubscriptions)
     }
 	
-	/// Unlock: bring the row back unless it is already up or the user hid it.
+	/// Marks the Touch Bar dimmed or not (App/Private); the dim swizzle tears the row down.
+	/// Inert under XCTest, like `PrivateAPI.presenter`; tests replace it.
+	internal var markTouchBarDimmed: (Bool) -> Void = AppDelegate.isRunningTests ? { _ in } : { TouchBarHelper.markTouchBarAsDimmed($0) }
+
+	/// DFRFoundation's status word (App/Private). `nil` under XCTest, so no test depends on the
+	/// real bar being dimmed; tests replace it with a stub.
+	internal var dfrStatus: () -> UInt32? = AppDelegate.isRunningTests ? { nil } : { PrivateAPI.touchBarStatus }
+
+	/// Lock: the row comes down (through the dim swizzle) and stays down until unlock.
+	internal func screenDidLock() {
+		Roger.debug("Screen is locked. Tearing down RowTouchBarController...")
+		isLocked = true
+		refreshRowActivity()
+		markTouchBarDimmed(true)
+	}
+
+	/// Unlock: bring the row back unless it is already up, the user hid it, or the bar is still dimmed.
 	internal func screenDidUnlock() {
 		isLocked = false
 		refreshRowActivity()
-		if rowController?.isVisible == true {
+		if isBarUp {
 			Roger.debug("Screen is unlocked. RowTouchBarController is already visible...")
+		} else if !canPresentRow {
+			// Still idle-dimmed: presenting now shows the row without the Control Strip (#15).
+			// The undim swizzle calls `touchBarDidWake()` when the bar is available.
+			Roger.debug("Screen is unlocked. Touch Bar is dimmed; waiting for it to wake...")
 		} else {
 			Roger.debug("Screen is unlocked. Preparing RowTouchBarController...")
 			touchBarDidWake()
@@ -156,7 +188,7 @@ internal class AppController: NSResponder {
 	/// Tells `RowActivity` whether anyone can see the row. All four inputs are read here, in one
 	/// place. The Touch Bar view is only looked up for a visible row.
 	internal func refreshRowActivity() {
-		let rowVisible = rowController?.isVisible == true
+		let rowVisible = isBarUp
 		isTouchBarAvailable = rowVisible && (assumesTouchBarAvailable || topLevelTouchBarView() != nil)
 		RowActivity.shared.update(rowVisible: rowVisible,
 								  locked: isLocked,
@@ -179,7 +211,7 @@ internal class AppController: NSResponder {
 	}
 
 	private func retryAvailability(generation: Int, isLast: Bool) {
-		guard generation == availabilityGeneration, rowController?.isVisible == true, !isTouchBarAvailable else {
+		guard generation == availabilityGeneration, isBarUp, !isTouchBarAvailable else {
 			return
 		}
 		if isLast {
@@ -206,6 +238,13 @@ internal class AppController: NSResponder {
 
 	/// Setup
 	internal func prepareTouchBar() {
+		// The row is already up as it would be built: rebuilding only flashes it and, when the
+		// modes differ, writes the mode twice (two ControlStrip kills). A controller pushed over
+		// it (the lyrics view) counts as up, so a wake doesn't close it.
+		if isBarUp, let row = rowController, row.presentedLayout == Preferences[.layoutStyle] as LayoutStyle {
+			Roger.debug("RowTouchBarController is already visible with this layout.")
+			return
+		}
 		// A wake can arrive while a row is up: dismiss it first, or its system modal is orphaned.
 		if rowController != nil || navigationController != nil {
 			tearDownTouchBar()
@@ -276,13 +315,25 @@ internal class AppController: NSResponder {
 
 	/// Toggle
 	@objc internal func toggleVisibility() {
-		if rowController?.isVisible == true {
+		if isBarUp {
 			isHiddenByUser = true
 			tearDownTouchBar()
-		} else {
+		} else if canPresentRow {
 			isHiddenByUser = false
 			prepareTouchBar()
+		} else {
+			// Locked or idle-dimmed: the row is down and presenting now fails (locked) or shows it
+			// without the Control Strip (dimmed, #15). Flip the wanted state; unlock or undim applies it.
+			isHiddenByUser.toggle()
+			if isHiddenByUser {
+				tearDownTouchBar()
+			}
 		}
+	}
+
+	/// Whether the row can be presented now: not locked, and the Touch Bar not idle-dimmed.
+	internal var canPresentRow: Bool {
+		return !isLocked && TouchBarPresentationGate.canPresent(dfrStatus: dfrStatus())
 	}
 	
 	/// Blank Touch Bar
@@ -408,6 +459,8 @@ extension AppController: NSTouchBarDelegate {
 		guard let controller = rowController else {
 			return
 		}
+		// Customize edits the row: the lyrics view pushed over it goes first.
+		LyricsTouchBarController.current?.dismiss()
 		controller.minimize()
 		NSApp.touchBar = makeTouchBar()
 		addCustomizationObservers()

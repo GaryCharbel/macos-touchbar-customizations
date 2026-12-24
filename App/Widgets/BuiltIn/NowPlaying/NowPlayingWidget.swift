@@ -7,7 +7,9 @@
 //  previous / play-pause / next glyph buttons. Zero width while nothing plays;
 //  ALLOW while Spotify may not be controlled. Nothing runs while the row is inactive.
 //  With the cover switch (Manage widgets… › Now Playing) on, a 30 pt pixelated album cover sits first ("?"
-//  until it is ready); it is fetched only when the track changes.
+//  until it is ready); it is fetched only when the track changes. With the lyrics switch on, the
+//  track's synced lyrics are looked up when it changes, and a ♪ button after the next button
+//  opens them over the whole bar; its hit area is always reserved, so nothing moves.
 //
 
 import AppKit
@@ -17,6 +19,8 @@ import PockKit
 extension NSNotification.Name {
 	/// The "Show Spotify album covers" switch (Manage widgets… › Now Playing) changed.
 	static let spotifyCoversDidChange = NSNotification.Name("spotifyCoversDidChange")
+	/// The "Show lyrics (looks them up online)" switch (Manage widgets… › Now Playing) changed.
+	static let nowPlayingLyricsDidChange = NSNotification.Name("nowPlayingLyricsDidChange")
 }
 
 /// Where the widget gets album covers. `SpotifyArtworkFetcher` in the app. Main thread.
@@ -32,9 +36,14 @@ protocol CoverFetching: AnyObject {
 final class NowPlayingGlyphButton: NSButton {
 
 	let glyphView = NSImageView()
-	private let color: PixelColor
+	/// The glyph's colour when not pressed; redraws when it changes.
+	var color: PixelColor {
+		didSet { if color != oldValue { showGlyph() } }
+	}
 	private let pressedColor: PixelColor
 	private(set) var glyph: [String] = []
+	/// Whether the pressed colour is drawn; redraws only when it changes.
+	private var showsPressed = false
 
 	init(glyph: [String], color: PixelColor, pressedColor: PixelColor, label: String) {
 		self.color = color
@@ -51,6 +60,11 @@ final class NowPlayingGlyphButton: NSButton {
 		glyphView.isEditable = false
 		glyphView.setAccessibilityElement(false)
 		addSubview(glyphView)
+		(cell as? PressReportingButtonCell)?.onPressChange = { [weak self] pressed in
+			guard let self, pressed != self.showsPressed else { return }
+			self.showsPressed = pressed
+			self.showGlyph()
+		}
 		setGlyph(glyph)
 	}
 
@@ -62,9 +76,18 @@ final class NowPlayingGlyphButton: NSButton {
 		return false
 	}
 
-	/// Puts the 14 pt glyph at `x` (button coordinates), on the glyph row y = 8 pt.
+	/// The glyph's size in points: its rows at 2 pt per pixel.
+	var glyphSize: NSSize {
+		let ppp = CGFloat(NowPlayingGlyphs.pointsPerPixel)
+		return NSSize(width: CGFloat(glyph.map(\.count).max() ?? 0) * ppp, height: CGFloat(glyph.count) * ppp)
+	}
+
+	/// Puts the glyph at `x` (button coordinates), centred on the bar's height: y = 8 pt for a
+	/// 14 pt glyph, 6 pt for an 18 pt one.
 	func placeGlyph(at x: CGFloat) {
-		glyphView.frame = NSRect(x: x, y: NowPlayingWidget.glyphBottom, width: NowPlayingGlyphs.side, height: NowPlayingGlyphs.side)
+		let size = glyphSize
+		glyphView.frame = NSRect(x: x, y: ((NowPlayingWidget.height - size.height) / 2).rounded(.down),
+								 width: size.width, height: size.height)
 	}
 
 	func setGlyph(_ rows: [String]) {
@@ -75,12 +98,15 @@ final class NowPlayingGlyphButton: NSButton {
 		showGlyph()
 	}
 
-	override var isHighlighted: Bool {
-		didSet { if isHighlighted != oldValue { showGlyph() } }
+	/// The pressed colour follows the touch (and the screen-edge mouse); see
+	/// `PressReportingButtonCell`.
+	override class var cellClass: AnyClass? {
+		get { PressReportingButtonCell.self }
+		set { /* fixed: the pressed colour needs the reporting cell */ }
 	}
 
 	private func showGlyph() {
-		glyphView.image = NowPlayingGlyphs.image(glyph, color: isHighlighted ? pressedColor : color)
+		glyphView.image = NowPlayingGlyphs.image(glyph, color: showsPressed ? pressedColor : color)
 	}
 
 	/// The glyph never takes the click: the whole button does.
@@ -151,25 +177,34 @@ final class NowPlayingWidget: NSObject, PKWidget {
 
 	static let identifier: String = BuiltInWidgets.nowPlayingIdentifier
 	static let height: CGFloat = 30
-	/// The text window in the full-width layout, where there is room.
-	static let wideTextWindow: CGFloat = 260
+	/// The widget's width with covers off, per layout. These never change (`RowBudget` counts
+	/// them); the text window and the four controls share each one.
+	/// Full width, where there is room.
+	static let wideSpan: CGFloat = 330
 	/// Full width while Discord's voice status is on, so the row still fits.
-	static let voiceStatusTextWindow: CGFloat = 152
+	static let voiceStatusSpan: CGFloat = 222
 	/// Next to the Control Strip (Gary: room for his Launcher apps).
-	static let stripTextWindow: CGFloat = 116
+	static let stripSpan: CGFloat = 186
 	/// Next to the Control Strip with 8 or more Launcher apps, so the buddy is never shed.
-	static let narrowTextWindow: CGFloat = 100
+	static let narrowSpan: CGFloat = 170
 	/// The cover: 15 x 15 pixels at 2 pt, then a 6 pt gap before the text.
 	static let coverSide: CGFloat = 30
 	static let coverGap: CGFloat = 6
+	/// Between the text window and the first control's hit area.
 	static let controlsGap: CGFloat = 8
-	/// Three 14 pt glyphs, 10 pt apart.
-	static let controlsWidth: CGFloat = 62
-	static let glyphPitch: CGFloat = 24
+	/// ⏮ ⏯ ⏭ ♪: four equal, full-height hit areas side by side, each glyph centred in its own.
+	static let controlCount = 4
+	/// A fingertip-sized target (Gary: one touch pressed two controls). Each control gets this
+	/// much where the text window can stay at least `minTextWindow`; narrower layouts share
+	/// what is left equally.
+	static let maxTargetWidth: CGFloat = 40
+	/// The text window never gets narrower than this.
+	static let minTextWindow: CGFloat = 66
 	/// The muted glyph and its gap, carved from the end of the text window.
 	static let muteWidth: CGFloat = 24
 	static let allowWidth: CGFloat = 58
-	/// Bottom edge of the glyphs: rows y = 8...22 pt from the top.
+	/// Bottom edge of the muted speaker's 14 pt glyph: rows y = 8...22 pt from the top. The
+	/// buttons centre their glyphs (the ♪ at y = 8, the 18 pt transport glyphs at y = 6).
 	static let glyphBottom: CGFloat = 8
 	/// Bottom edges of the 12 pt label views (5 cap rows and 1 descender row at 2 pt), so
 	/// the cap tops land at y = 2 and y = 15 pt and each descender leaves a 1 pt gap.
@@ -180,32 +215,50 @@ final class NowPlayingWidget: NSObject, PKWidget {
 	static let progressBottom: CGFloat = 1
 	static let progressHeight: CGFloat = 1
 	static let progressIntervalMs = 1000
-	/// Longer titles are cut before rendering; nobody reads past this, even on the 260 pt window.
+	/// Longer titles are cut before rendering; nobody reads past this, even on the widest window.
 	static let maxCharacters = 200
 
 	static let automationSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
 
-	/// Full width: 260 pt, or 152 pt while Discord's voice status is on. Next to the Control
-	/// Strip: 116 pt, or 100 pt with 8 or more Launcher apps (covers on or off; the cover's
-	/// own 36 pt is added by `width`).
-	static func textWindow(layout: LayoutStyle, launcherApps: Int, coversOn: Bool,
-						   voiceStatusOn: Bool = false) -> CGFloat {
+	/// How a span is shared: the text window, the 8 pt gap, then four `target`-wide hit areas.
+	struct Controls: Equatable {
+		let textWindow: CGFloat
+		let target: CGFloat
+	}
+
+	/// Each control gets `maxTargetWidth` if the text window keeps at least `minTextWindow`;
+	/// otherwise the window is `minTextWindow` and the controls share the rest equally.
+	static func controls(span: CGFloat) -> Controls {
+		let count = CGFloat(controlCount)
+		let window = max(minTextWindow, span - controlsGap - count * maxTargetWidth)
+		return Controls(textWindow: window, target: (span - controlsGap - window) / count)
+	}
+
+	/// The widget's width with covers off: 330 pt in full width, 222 pt there while Discord's
+	/// voice status is on; next to the Control Strip 186 pt, or 170 pt with 8 or more Launcher apps.
+	static func span(layout: LayoutStyle, launcherApps: Int, voiceStatusOn: Bool = false) -> CGFloat {
 		switch layout {
 		case .fullWidth:
-			return voiceStatusOn ? voiceStatusTextWindow : wideTextWindow
+			return voiceStatusOn ? voiceStatusSpan : wideSpan
 		case .withControlStrip:
-			return launcherApps >= 8 ? narrowTextWindow : stripTextWindow
+			return launcherApps >= 8 ? narrowSpan : stripSpan
 		}
 	}
 
-	/// Covers off.
-	static func width(textWindow: CGFloat) -> CGFloat {
-		return textWindow + controlsGap + controlsWidth
+	static func controls(layout: LayoutStyle, launcherApps: Int, voiceStatusOn: Bool = false) -> Controls {
+		return controls(span: span(layout: layout, launcherApps: launcherApps, voiceStatusOn: voiceStatusOn))
 	}
 
-	/// With covers on, the 30 pt cover and its 6 pt gap come first.
-	static func width(textWindow: CGFloat, coversOn: Bool) -> CGFloat {
-		return (coversOn ? coverSide + coverGap : 0) + width(textWindow: textWindow)
+	/// The text window (covers on or off; the cover's own 36 pt is added by `width`).
+	static func textWindow(layout: LayoutStyle, launcherApps: Int, coversOn: Bool,
+						   voiceStatusOn: Bool = false) -> CGFloat {
+		return controls(layout: layout, launcherApps: launcherApps, voiceStatusOn: voiceStatusOn).textWindow
+	}
+
+	/// The playing width; with covers on, the 30 pt cover and its 6 pt gap come first.
+	static func width(layout: LayoutStyle, launcherApps: Int, coversOn: Bool, voiceStatusOn: Bool = false) -> CGFloat {
+		return (coversOn ? coverSide + coverGap : 0)
+			+ span(layout: layout, launcherApps: launcherApps, voiceStatusOn: voiceStatusOn)
 	}
 
 	/// Position over duration, 0...1; 0 when the duration is 0 or anything is not finite.
@@ -227,17 +280,104 @@ final class NowPlayingWidget: NSObject, PKWidget {
 	/// Upper-cased, with every character Silkscreen can't draw replaced by `?`.
 	static func displayText(_ text: String) -> String {
 		let upper = String(text.prefix(maxCharacters)).uppercased()
-		guard let font = glyphFont else {
-			return upper
-		}
 		var out = ""
 		for character in upper {
-			let units = Array(String(character).utf16)
-			var glyphs = [CGGlyph](repeating: 0, count: units.count)
-			let found = CTFontGetGlyphsForCharacters(font, units, &glyphs, units.count)
-			out.append(found && !glyphs.contains(0) ? character : "?")
+			out.append(silkscreenDraws(character) ? character : "?")
 		}
 		return out
+	}
+
+	/// Whether Silkscreen has a glyph for `character` (true when the font can't be loaded,
+	/// as `displayText` then draws the text unchanged).
+	private static func silkscreenDraws(_ character: Character) -> Bool {
+		guard let font = glyphFont else {
+			return true
+		}
+		let units = Array(String(character).utf16)
+		var glyphs = [CGGlyph](repeating: 0, count: units.count)
+		let found = CTFontGetGlyphsForCharacters(font, units, &glyphs, units.count)
+		return found && !glyphs.contains(0)
+	}
+
+	/// How a title or artist is drawn.
+	enum LabelText: Equatable {
+		/// Upper-cased Silkscreen pixel text.
+		case pixel(String)
+		/// The text as written, in the system font: Silkscreen lacks one of its characters, or
+		/// it reads right to left. The whole label switches, so it never shows half `?`.
+		case system(String)
+
+		var string: String {
+			switch self {
+			case .pixel(let text), .system(let text):
+				return text
+			}
+		}
+
+		var isRightToLeft: Bool {
+			if case .system(let text) = self {
+				return TextDirection.of(text) == .rightToLeft
+			}
+			return false
+		}
+	}
+
+	/// Pixel text when Silkscreen draws every character of left-to-right text; the system font
+	/// otherwise. Empty and whitespace-only text stays pixel text, as before.
+	static func labelText(_ text: String) -> LabelText {
+		let cut = String(text.prefix(maxCharacters))
+		if cut.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+			return .pixel(displayText(cut))
+		}
+		let upper = cut.uppercased()
+		if TextDirection.of(cut) == .rightToLeft || !upper.allSatisfy(silkscreenDraws) {
+			return .system(cut)
+		}
+		return .pixel(upper)
+	}
+
+	/// Which of the two lines a label is.
+	enum LabelLine {
+		case title, artist
+	}
+
+	/// A system-font label's bottom edge and height. Sized by ink, it gets a little more room
+	/// than the 12 pt pixel label: the title y 15.5...29 (1 pt under the top edge), the artist
+	/// y 2.5...15.5 (0.5 pt above the progress line), so the two never overlap.
+	static func systemLabelBottom(_ line: LabelLine) -> CGFloat {
+		return line == .title ? 15.5 : 2.5
+	}
+
+	static func systemLabelHeight(_ line: LabelLine) -> CGFloat {
+		return line == .title ? 13.5 : 13
+	}
+
+	/// Where a label's view sits: the pixel text keeps its 12 pt label on the mock's rows.
+	static func labelFrame(_ label: LabelText, line: LabelLine) -> (bottom: CGFloat, height: CGFloat) {
+		if case .system = label {
+			return (systemLabelBottom(line), systemLabelHeight(line))
+		}
+		return (line == .title ? titleBottom : artistBottom, labelHeight)
+	}
+
+	/// The label's image: Silkscreen at 2 pt per pixel, or the system font sized by its ink to
+	/// fill the system label's height (`LyricsDrawing.fittedLine`), shrunk only if it would not fit.
+	static func labelImage(_ label: LabelText, color: PixelColor, line: LabelLine) -> NSImage {
+		switch label {
+		case .pixel(let text):
+			return PixelText.image(text, font: .regular, pointsPerPixel: 2, color: color,
+								   descenderRows: PixelText.descenderRows)
+		case .system(let text):
+			let height = systemLabelHeight(line)
+			return LyricsDrawing.fittedLineImage(text, inkHeight: height, height: height, color: color.nsColor)
+		}
+	}
+
+	/// Where the system-font glyphs of `text` land in its label image (visible to tests).
+	static func systemInk(_ text: String, line: LabelLine) -> CGRect? {
+		let height = systemLabelHeight(line)
+		let fitted = LyricsDrawing.fittedLine(text, inkHeight: height, height: height, color: .white)
+		return fitted.ink.isEmpty ? nil : fitted.ink
 	}
 
 	var customizationLabel: String = "Now Playing"
@@ -255,14 +395,22 @@ final class NowPlayingWidget: NSObject, PKWidget {
 										   pressedColor: Palette.nearWhite, label: "Next")
 	let allowButton = NSButton()
 	let coverView = PixelImageView()
+	/// Opens the lyrics; shown only while the switch is on and the track has synced lyrics. Its
+	/// hit area after the next button is kept while it is hidden.
+	private let lyricsGlyphButton = NowPlayingGlyphButton(glyph: LyricsGlyphs.button, color: Palette.lavender,
+														  pressedColor: Palette.nearWhite, label: "Lyrics")
+	var lyricsButton: NSButton { lyricsGlyphButton }
 
 	/// Every view inside the widget.
 	var contentViews: [NSView] {
-		return [coverView, titleLabel, artistLabel, progressView, muteView, previousButton, playPauseButton, nextButton, allowButton]
+		return [coverView, titleLabel, artistLabel, progressView, muteView, lyricsButton, previousButton, playPauseButton,
+				nextButton, allowButton]
 	}
 	var playPauseGlyph: [String] { playPauseButton.glyph }
 	/// The text window less the muted glyph while it shows.
-	var visibleTextWindow: CGFloat { isMuted ? textWindow - NowPlayingWidget.muteWidth : textWindow }
+	var visibleTextWindow: CGFloat {
+		return textWindow - (isMuted ? NowPlayingWidget.muteWidth : 0)
+	}
 	private(set) var shownTitle: String?
 	private(set) var shownArtist: String?
 	/// Times the progress line was recomputed (visible to tests).
@@ -284,7 +432,16 @@ final class NowPlayingWidget: NSObject, PKWidget {
 	private let launcherAppCount: () -> Int
 	private let layoutStyle: () -> LayoutStyle
 	private let voiceStatusEnabled: () -> Bool
-	private var textWindow: CGFloat
+	private let lyricsFetcher: LyricsFetching
+	private let lyricsEnabled: () -> Bool
+	private let presentLyrics: (Lyrics, NowPlayingTrack) -> Void
+	private let dismissLyrics: () -> Void
+	/// The last track whose lyrics were asked for, by identity: `answer` is nil while the
+	/// request is out, then what came back (nil lyrics after a failure too, so a track is
+	/// asked about once).
+	private var lyricsLookup: (identity: String, answer: Lyrics??)?
+	private var controls: Controls
+	private var textWindow: CGFloat { controls.textWindow }
 	private var coversOn: Bool
 	/// Where the text window starts: after the cover while covers are on.
 	private var textOrigin: CGFloat { coversOn ? NowPlayingWidget.coverSide + NowPlayingWidget.coverGap : 0 }
@@ -299,7 +456,7 @@ final class NowPlayingWidget: NSObject, PKWidget {
 	private var settingsObservers: [NSObjectProtocol] = []
 	private var trackChangeObserver: NSObjectProtocol?
 	/// What the text images were last rendered from.
-	private var renderedText: (title: String, artist: String, playing: Bool)?
+	private var renderedText: (title: LabelText, artist: LabelText, playing: Bool)?
 
 	init(source: NowPlayingSourcing,
 		 muteSource: OutputMuting,
@@ -314,7 +471,11 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		 coversEnabled: @escaping () -> Bool = { Preferences[.spotifyCoversEnabled] },
 		 launcherAppCount: @escaping () -> Int = { LauncherStore().apps().filter { $0.url != nil }.count },
 		 layoutStyle: @escaping () -> LayoutStyle = { Preferences[.layoutStyle] },
-		 voiceStatusEnabled: @escaping () -> Bool = { Preferences[.discordVoiceStatusEnabled] }) {
+		 voiceStatusEnabled: @escaping () -> Bool = { Preferences[.discordVoiceStatusEnabled] },
+		 lyrics: LyricsFetching = LyricsFetcher.shared,
+		 lyricsEnabled: @escaping () -> Bool = { Preferences[.nowPlayingLyricsEnabled] },
+		 presentLyrics: ((Lyrics, NowPlayingTrack) -> Void)? = nil,
+		 dismissLyrics: @escaping () -> Void = { LyricsTouchBarController.current?.dismiss() }) {
 		self.source = source
 		self.muteSource = muteSource
 		self.activity = activity
@@ -329,10 +490,16 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		self.launcherAppCount = launcherAppCount
 		self.layoutStyle = layoutStyle
 		self.voiceStatusEnabled = voiceStatusEnabled
+		self.lyricsFetcher = lyrics
+		self.lyricsEnabled = lyricsEnabled
+		self.presentLyrics = presentLyrics ?? { [source] lyrics, track in
+			LyricsTouchBarController.present(lyrics: lyrics, track: track, source: source)
+		}
+		self.dismissLyrics = dismissLyrics
 		let coversOn = coversEnabled()
 		self.coversOn = coversOn
-		self.textWindow = NowPlayingWidget.textWindow(layout: layoutStyle(), launcherApps: launcherAppCount(), coversOn: coversOn,
-													  voiceStatusOn: voiceStatusEnabled())
+		self.controls = NowPlayingWidget.controls(layout: layoutStyle(), launcherApps: launcherAppCount(),
+												  voiceStatusOn: voiceStatusEnabled())
 		self.titleLabel = PKScrollingLabel(reduceMotion: reduceMotion)
 		self.artistLabel = PKScrollingLabel(reduceMotion: reduceMotion)
 		super.init()
@@ -420,6 +587,8 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		allowButton.setAccessibilityLabel("Allow control of Spotify")
 		allowButton.target = self
 		allowButton.action = #selector(allow)
+		lyricsGlyphButton.target = self
+		lyricsGlyphButton.action = #selector(openLyrics)
 
 		contentViews.forEach { container.addSubview($0) }
 		container.setAccessibilityElement(true)
@@ -428,18 +597,15 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		view = container
 	}
 
-	/// The hit areas tile the controls, from the end of the text window to the edge,
-	/// split halfway between the glyphs; each glyph stays where the mock puts it.
+	/// ⏮ ⏯ ⏭ ♪ get equal, adjacent, full-height hit areas from 8 pt after the text window to
+	/// the widget's end, each glyph centred in its own. A touch on a shared edge belongs to the
+	/// right-hand area only (frames are half-open). Nothing here depends on whether the ♪ shows.
 	private func layoutControls() {
-		let end = textOrigin + textWindow
-		let glyphs = (0..<3).map { end + NowPlayingWidget.controlsGap + CGFloat($0) * NowPlayingWidget.glyphPitch }
-		let edges = [end,
-					 glyphs[1] - (NowPlayingWidget.glyphPitch - NowPlayingGlyphs.side) / 2,
-					 glyphs[2] - (NowPlayingWidget.glyphPitch - NowPlayingGlyphs.side) / 2,
-					 NowPlayingWidget.width(textWindow: textWindow, coversOn: coversOn)]
-		for (index, button) in [previousButton, playPauseButton, nextButton].enumerated() {
-			button.frame = NSRect(x: edges[index], y: 0, width: edges[index + 1] - edges[index], height: NowPlayingWidget.height)
-			button.placeGlyph(at: glyphs[index] - edges[index])
+		let start = textOrigin + textWindow + NowPlayingWidget.controlsGap
+		let target = controls.target
+		for (index, button) in [previousButton, playPauseButton, nextButton, lyricsGlyphButton].enumerated() {
+			button.frame = NSRect(x: start + CGFloat(index) * target, y: 0, width: target, height: NowPlayingWidget.height)
+			button.placeGlyph(at: (target - button.glyphSize.width) / 2)
 		}
 	}
 
@@ -447,8 +613,8 @@ final class NowPlayingWidget: NSObject, PKWidget {
 	/// on or off.
 	private func settingsDidChange() {
 		coversOn = coversEnabled()
-		textWindow = NowPlayingWidget.textWindow(layout: layoutStyle(), launcherApps: launcherAppCount(), coversOn: coversOn,
-												 voiceStatusOn: voiceStatusEnabled())
+		controls = NowPlayingWidget.controls(layout: layoutStyle(), launcherApps: launcherAppCount(),
+											 voiceStatusOn: voiceStatusEnabled())
 		layoutControls()
 		show(state)
 	}
@@ -508,7 +674,11 @@ final class NowPlayingWidget: NSObject, PKWidget {
 
 	/// The one fetch trigger: a track change, while running with covers on.
 	private func trackDidChange(_ track: NowPlayingTrack) {
-		guard isRunning, coversOn else {
+		guard isRunning else {
+			return
+		}
+		lookUpLyrics(for: track)
+		guard coversOn else {
 			return
 		}
 		coverFetcher.artwork(for: track) { [weak self] cover in
@@ -524,25 +694,27 @@ final class NowPlayingWidget: NSObject, PKWidget {
 	}
 
 	private func showTrack(_ track: NowPlayingTrack, playing: Bool) {
-		widthConstraint.constant = NowPlayingWidget.width(textWindow: textWindow, coversOn: coversOn)
+		widthConstraint.constant = textOrigin + textWindow + NowPlayingWidget.controlsGap
+			+ CGFloat(NowPlayingWidget.controlCount) * controls.target
 		showCover(for: track)
 		allowButton.isHidden = true
 		[titleLabel, artistLabel, progressView, previousButton, playPauseButton, nextButton].forEach { $0.isHidden = false }
-		let title = NowPlayingWidget.displayText(track.title)
-		let artist = NowPlayingWidget.displayText(track.artist)
+		let title = NowPlayingWidget.labelText(track.title)
+		let artist = NowPlayingWidget.labelText(track.artist)
 		if renderedText?.title != title || renderedText?.artist != artist || renderedText?.playing != playing {
 			renderedText = (title, artist, playing)
-			titleLabel.textImage = PixelText.image(title, font: .regular, pointsPerPixel: 2,
-												   color: playing ? Palette.nearWhite : Palette.faceShade,
-												   descenderRows: PixelText.descenderRows)
-			artistLabel.textImage = PixelText.image(artist, font: .regular, pointsPerPixel: 2,
-													color: playing ? Palette.lavender : Palette.faceShade,
-													descenderRows: PixelText.descenderRows)
+			titleLabel.isRightToLeft = title.isRightToLeft
+			titleLabel.textImage = NowPlayingWidget.labelImage(title, color: playing ? Palette.nearWhite : Palette.faceShade,
+																 line: .title)
+			artistLabel.isRightToLeft = artist.isRightToLeft
+			artistLabel.textImage = NowPlayingWidget.labelImage(artist, color: playing ? Palette.lavender : Palette.faceShade,
+																  line: .artist)
 		}
-		shownTitle = title
-		shownArtist = artist
+		shownTitle = title.string
+		shownArtist = artist.string
 		playPauseButton.setGlyph(playing ? NowPlayingGlyphs.pause : NowPlayingGlyphs.play)
 		view.setAccessibilityValue("\(track.title), \(track.artist)")
+		updateLyricsButton()
 		layoutText()
 		updateProgress()
 		// Scrolls only while running (the row is active and shows the widget).
@@ -552,7 +724,7 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		}
 	}
 
-	/// Places the labels, the line and the muted glyph in the visible window.
+	/// Places the labels, the line and the muted glyph in the text window.
 	private func layoutText() {
 		let window = visibleTextWindow
 		let origin = textOrigin
@@ -562,8 +734,10 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		// As wide as the text, so short text sits at the left of the window.
 		let titleWidth = min(ceil(titleLabel.stringSize.width), window)
 		let artistWidth = min(ceil(artistLabel.stringSize.width), window)
-		titleLabel.frame = NSRect(x: origin, y: NowPlayingWidget.titleBottom, width: titleWidth, height: NowPlayingWidget.labelHeight)
-		artistLabel.frame = NSRect(x: origin, y: NowPlayingWidget.artistBottom, width: artistWidth, height: NowPlayingWidget.labelHeight)
+		let title = NowPlayingWidget.labelFrame(renderedText?.title ?? .pixel(""), line: .title)
+		let artist = NowPlayingWidget.labelFrame(renderedText?.artist ?? .pixel(""), line: .artist)
+		titleLabel.frame = NSRect(x: origin, y: title.bottom, width: titleWidth, height: title.height)
+		artistLabel.frame = NSRect(x: origin, y: artist.bottom, width: artistWidth, height: artist.height)
 		progressView.frame = NSRect(x: origin, y: NowPlayingWidget.progressBottom, width: window, height: NowPlayingWidget.progressHeight)
 	}
 
@@ -586,6 +760,86 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		if state.track != nil {
 			layoutText()
 		}
+	}
+
+	// MARK: Lyrics
+
+	/// What is known about `track`'s lyrics without asking: `.some(lyrics)`, `.some(nil)` for
+	/// none (or the switch is off), nil while not known yet.
+	private func knownLyrics(for track: NowPlayingTrack) -> Lyrics?? {
+		guard lyricsEnabled() else {
+			return .some(nil)
+		}
+		if let cached = lyricsFetcher.cachedLyrics(for: track) {
+			return cached
+		}
+		if let lookup = lyricsLookup, lookup.identity == TrackChangeDetector.identity(of: track) {
+			return lookup.answer
+		}
+		return nil
+	}
+
+	/// Asks the fetcher about `track` once, unless the answer is known or a request for it is
+	/// already out, and returns what is known now. Every answer that comes later updates the
+	/// button and reaches the open lyrics through `lyricsDidResolve`.
+	@discardableResult
+	private func lookUpLyrics(for track: NowPlayingTrack) -> Lyrics?? {
+		if let known = knownLyrics(for: track) {
+			return known
+		}
+		let identity = TrackChangeDetector.identity(of: track)
+		if lyricsLookup?.identity == identity {
+			// The request is out: its answer comes through the completion.
+			return nil
+		}
+		lyricsLookup = (identity, nil)
+		var returned = false
+		var immediate: Lyrics??
+		lyricsFetcher.lyrics(for: track) { [weak self] lyrics in
+			guard let self else {
+				return
+			}
+			if self.lyricsLookup?.identity == identity {
+				self.lyricsLookup = (identity, .some(lyrics))
+			}
+			guard returned else {
+				// Answered before `lyrics(for:)` returned: the caller gets it as the result.
+				immediate = .some(lyrics)
+				return
+			}
+			self.updateLyricsButton()
+			LyricsTouchBarController.current?.lyricsDidResolve(lyrics, for: track)
+		}
+		returned = true
+		if let immediate {
+			updateLyricsButton()
+			return immediate
+		}
+		return nil
+	}
+
+	/// Shows the ♪ button while the playing track has lyrics; red while they are open. Its slot
+	/// stays reserved either way, so nothing else is laid out again.
+	private func updateLyricsButton() {
+		lyricsGlyphButton.color = LyricsTouchBarController.current != nil ? Palette.red : Palette.lavender
+		var shows = false
+		if let track = state.track, case .some(.some) = knownLyrics(for: track) {
+			shows = true
+		}
+		lyricsGlyphButton.isHidden = !shows
+	}
+
+	/// The switch changed: off forgets every lookup and closes the lyrics; on (Gary's consent)
+	/// looks up the track already playing or paused, once, while the row is active.
+	private func lyricsSwitchDidChange() {
+		if !lyricsEnabled() {
+			lyricsLookup = nil
+			dismissLyrics()
+			lyricsFetcher.clearCache()
+		} else if isRunning, let track = state.track {
+			lookUpLyrics(for: track)
+		}
+		updateLyricsButton()
 	}
 
 	// MARK: Running
@@ -671,6 +925,22 @@ final class NowPlayingWidget: NSObject, PKWidget {
 		source.send(.next)
 	}
 
+	/// Opens the playing track's lyrics over the bar, and answers the open lyrics' questions
+	/// about later tracks from the same lookups.
+	@objc private func openLyrics() {
+		guard let track = state.track, case .some(.some(let lyrics)) = knownLyrics(for: track) else {
+			return
+		}
+		presentLyrics(lyrics, track)
+		LyricsTouchBarController.current?.lyricsForNewTrack = { [weak self] track in
+			guard let self else {
+				return .some(nil)
+			}
+			return self.lookUpLyrics(for: track)
+		}
+		updateLyricsButton()
+	}
+
 	@objc private func allow() {
 		if let url = NowPlayingWidget.automationSettingsURL {
 			openURL(url)
@@ -696,6 +966,14 @@ final class NowPlayingWidget: NSObject, PKWidget {
 				self?.onMain { $0.settingsDidChange() }
 			})
 		}
+		settingsObservers.append(notificationCenter.addObserver(forName: .nowPlayingLyricsDidChange, object: nil,
+																queue: nil) { [weak self] _ in
+			self?.onMain { $0.lyricsSwitchDidChange() }
+		})
+		settingsObservers.append(notificationCenter.addObserver(forName: .lyricsViewDidChange, object: nil,
+																queue: nil) { [weak self] _ in
+			self?.onMain { $0.updateLyricsButton() }
+		})
 	}
 
 	/// Notifications may arrive on any thread; the views and the timer live on main.

@@ -115,4 +115,11 @@ final class BuiltInWidgetsTests: XCTestCase {
 		XCTAssertEqual(WidgetsLoader.loadedWidgets, BuiltInWidgets.all)
 	}
 
+
+	func testDefaultOrderHasBatteryBeforeBuddy() {
+		let row = BuiltInWidgets.defaultRow(registered: BuiltInWidgets.all.map(\.bundleIdentifier), disabled: [])
+		let ids = row.map(\.rawValue)
+		XCTAssertEqual(ids, ["esc", "launcher", "NSTouchBarItemIdentifierFlexibleSpace", "now-playing", "volume",
+							 "battery", "buddy", "clock"].map { $0.hasPrefix("NSTouch") ? $0 : BuiltInWidgets.identifier($0) })
+	}
 }

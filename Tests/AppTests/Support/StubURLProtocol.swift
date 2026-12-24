@@ -7,6 +7,11 @@
 //  else in the process is affected. Records every request; a request with no stub
 //  fails the test and is answered with an error. Nothing leaves the machine.
 //
+//  URL loading can start the protocol of a task that was already cancelled, after
+//  its test has reset the stubs or once the next test has begun (seen on the slower
+//  CI runner). Such a request is answered as cancelled, and neither recorded nor
+//  failed, so it cannot leak into the test running then.
+//
 
 import XCTest
 
@@ -69,6 +74,11 @@ final class StubURLProtocol: URLProtocol {
 	}
 
 	override func startLoading() {
+		if let task, task.state != .running {
+			// Cancelled before its protocol started: not a request any test is waiting on.
+			client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+			return
+		}
 		let url = request.url?.absoluteString ?? ""
 		let body = request.httpBody ?? Self.read(request.httpBodyStream)
 		Self.lock.lock()

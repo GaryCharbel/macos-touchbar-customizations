@@ -2,8 +2,8 @@
 //  NowPlayingGlyphs.swift
 //  Touchbar Customizations
 //
-//  The Now Playing controls and the muted speaker, 7 x 7 font pixels drawn at
-//  2 pt per pixel (14 x 14 pt). Silkscreen has no triangles, so they are drawn here.
+//  The Now Playing controls, 9 x 9 font pixels drawn at 2 pt per pixel (18 x 18 pt), and the
+//  muted speaker, 7 x 7 (14 x 14 pt). Silkscreen has no triangles, so they are drawn here.
 //
 
 import AppKit
@@ -11,37 +11,43 @@ import AppKit
 enum NowPlayingGlyphs {
 
 	static let pointsPerPixel = 2
-	/// Glyph side in points.
+	/// The muted speaker's (and the ♪'s) side in points.
 	static let side: CGFloat = 14
 
 	static let previous = [
-		"#.....#",
-		"#....##",
-		"#...###",
-		"#..####",
-		"#...###",
-		"#....##",
-		"#.....#"
+		"##......#",
+		"##.....##",
+		"##....###",
+		"##...####",
+		"##..#####",
+		"##...####",
+		"##....###",
+		"##.....##",
+		"##......#"
 	]
 	static let next = [
-		"#.....#",
-		"##....#",
-		"###...#",
-		"####..#",
-		"###...#",
-		"##....#",
-		"#.....#"
+		"#......##",
+		"##.....##",
+		"###....##",
+		"####...##",
+		"#####..##",
+		"####...##",
+		"###....##",
+		"##.....##",
+		"#......##"
 	]
 	static let play = [
-		"##.....",
-		"####...",
-		"######.",
-		"#######",
-		"######.",
-		"####...",
-		"##....."
+		"##.......",
+		"####.....",
+		"######...",
+		"########.",
+		"#########",
+		"########.",
+		"######...",
+		"####.....",
+		"##......."
 	]
-	static let pause = [String](repeating: "###.###", count: 7)
+	static let pause = [String](repeating: "###...###", count: 9)
 	/// A speaker with a cross: the system output is muted.
 	static let mute = [
 		"...#...",

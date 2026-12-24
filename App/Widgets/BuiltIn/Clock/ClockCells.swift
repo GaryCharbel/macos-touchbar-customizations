@@ -48,6 +48,22 @@ enum ClockCells {
 		return PixelText.image(secondsMask(seconds), pointsPerPixel: secondsPointsPerPixel, color: Palette.red)
 	}
 
+	// MARK: Date
+
+	/// English capitals whatever the locale, indexed by `Calendar.component(.weekday)` - 1.
+	private static let weekdays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+
+	/// `MON 21`: the weekday and the day of the month, no leading zero.
+	static func dateText(_ date: Date, calendar: Calendar) -> String {
+		let weekday = calendar.component(.weekday, from: date)
+		return "\(weekdays[(weekday - 1 + 7) % 7]) \(calendar.component(.day, from: date))"
+	}
+
+	/// The date: regular, 1 pt per font pixel, lavender. At most 38 x 5 pt.
+	static func dateImage(_ text: String) -> NSImage {
+		return PixelText.image(text, font: .regular, pointsPerPixel: 1, color: Palette.lavender)
+	}
+
 	// MARK: Composition
 
 	/// The last `cells` characters, padded on the left with blanks.

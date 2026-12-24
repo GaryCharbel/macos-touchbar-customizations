@@ -443,16 +443,45 @@ final class VolumeWidgetTests: XCTestCase {
 	}
 
 	/// The app's budget counts only the items on the saved row.
+	/// Runs on any Mac: the battery reading is injected, so a runner without a battery
+	/// (CI) and a MacBook get the same answer.
 	func testCurrentBudgetCountsOnlyTheSavedRow() {
-		let store = makeIsolatedDefaults(for: self)
+		for hasBattery in [true, false] {
+			let store = makeIsolatedDefaults(for: self)
+			Preferences[.layoutStyle] = LayoutStyle.withControlStrip.rawValue
+			let budget = VolumeWidget.makeBudget(hasBattery: { hasBattery })
+			let full = budget()
+			XCTAssertEqual(full.layout, .withControlStrip)
+			XCTAssertEqual(full.widthWithoutVolume,
+						   RowBudget.widthWithoutVolume(layout: .withControlStrip, launcherApps: 0, coversOn: false,
+														disabled: [], hasBattery: { hasBattery }), "battery \(hasBattery)")
+			let withoutBuddy = BuiltInWidgets.defaultRow.map(\.rawValue).filter { $0 != BuiltInWidgets.buddyIdentifier }
+			store.set(["CurrentItems": withoutBuddy], forKey: RowBudget.savedRowKey)
+			XCTAssertEqual(budget().widthWithoutVolume, full.widthWithoutVolume - RowBudget.buddyWidth - RowBudget.itemGap,
+						   "battery \(hasBattery)")
+		}
+	}
+
+	/// A Mac without a battery leaves out the Battery and its gap; with one, the room shrinks.
+	func testBudgetLeavesOutTheBatteryOnAMacWithoutOne() {
+		_ = makeIsolatedDefaults(for: self)
 		Preferences[.layoutStyle] = LayoutStyle.withControlStrip.rawValue
-		let full = VolumeWidget.currentBudget()
-		XCTAssertEqual(full.layout, .withControlStrip)
-		XCTAssertEqual(full.widthWithoutVolume,
-					   RowBudget.widthWithoutVolume(layout: .withControlStrip, launcherApps: 0, coversOn: false, disabled: []))
-		let withoutBuddy = BuiltInWidgets.defaultRow.map(\.rawValue).filter { $0 != BuiltInWidgets.buddyIdentifier }
-		store.set(["CurrentItems": withoutBuddy], forKey: RowBudget.savedRowKey)
-		XCTAssertEqual(VolumeWidget.currentBudget().widthWithoutVolume, full.widthWithoutVolume - RowBudget.buddyWidth - RowBudget.itemGap)
+		let without = VolumeWidget.makeBudget(hasBattery: { false })().widthWithoutVolume
+		let with = VolumeWidget.makeBudget(hasBattery: { true })().widthWithoutVolume
+		let others = RowBudget.widthWithoutVolumeAndBattery(layout: .withControlStrip, launcherApps: 0, coversOn: false,
+															disabled: [])
+		XCTAssertEqual(without, others)
+		XCTAssertEqual(with, others + RowBudget.itemGap
+					   + RowBudget.batteryWidth(layout: .withControlStrip, widthWithoutBattery: others))
+	}
+
+	/// The app's budget reads this Mac's battery: it matches the injected one with the same reading.
+	func testCurrentBudgetReadsThisMacsBattery() {
+		_ = makeIsolatedDefaults(for: self)
+		Preferences[.layoutStyle] = LayoutStyle.withControlStrip.rawValue
+		let hasBattery = BatterySource.shared.read().hasBattery
+		XCTAssertEqual(VolumeWidget.currentBudget().widthWithoutVolume,
+					   VolumeWidget.makeBudget(hasBattery: { hasBattery })().widthWithoutVolume)
 	}
 
 	func testGlyphOnlyStillMutes() {

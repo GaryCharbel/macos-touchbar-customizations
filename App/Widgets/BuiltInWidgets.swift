@@ -16,6 +16,7 @@ enum BuiltInWidgets {
 	static let nowPlayingIdentifier = identifier("now-playing")
 	static let volumeIdentifier = identifier("volume")
 	static let discordIdentifier = identifier("discord")
+	static let batteryIdentifier = identifier("battery")
 
 	static let identifierPrefix = "com.garycharbel.touchbar-customizations."
 
@@ -31,12 +32,13 @@ enum BuiltInWidgets {
 		PKWidgetInfo(builtIn: BuddyWidget.self, identifier: buddyIdentifier, name: "Buddy", version: "1.0", visibilityPriority: .low),
 		PKWidgetInfo(builtIn: NowPlayingWidget.self, identifier: nowPlayingIdentifier, name: "Now Playing", version: "1.0", preferences: NowPlayingPreferencesViewController.self, visibilityPriority: .low),
 		PKWidgetInfo(builtIn: VolumeWidget.self, identifier: volumeIdentifier, name: "Volume", version: "1.0", visibilityPriority: .normal),
-		PKWidgetInfo(builtIn: DiscordWidget.self, identifier: discordIdentifier, name: "Discord", version: "1.0", preferences: DiscordPreferencesViewController.self, visibilityPriority: .normal)
+		PKWidgetInfo(builtIn: DiscordWidget.self, identifier: discordIdentifier, name: "Discord", version: "1.0", preferences: DiscordPreferencesViewController.self, visibilityPriority: .normal),
+		PKWidgetInfo(builtIn: BatteryWidget.self, identifier: batteryIdentifier, name: "Battery", version: "1.0", visibilityPriority: .normal)
 	]
 
 	/// Default row order, by short name. `nil` is the flexible space. Discord is not in it:
 	/// Gary adds it to his own row after Volume.
-	private static let defaultOrder: [String?] = ["esc", "launcher", nil, "now-playing", "volume", "buddy", "clock"]
+	private static let defaultOrder: [String?] = ["esc", "launcher", nil, "now-playing", "volume", "battery", "buddy", "clock"]
 
 	/// The registered, enabled widgets in the default order. The flexible space is kept
 	/// only when an item sits on both sides of it.

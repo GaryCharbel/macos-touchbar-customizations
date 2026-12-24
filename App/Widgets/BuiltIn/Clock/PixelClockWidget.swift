@@ -3,9 +3,10 @@
 //  Touchbar Customizations
 //
 //  The MascotClock-style clock: HH:MM in near-white, the seconds in red, in a
-//  fixed 135 x 30 pt item (digits at x 0-131, then a 4 pt right margin). It
-//  ticks once a second, and only while the row can be seen (`RowActivity`) and
-//  the clock is on it (in a window). No animation: the digits just swap.
+//  fixed 135 x 30 pt item (digits at x 0-131, then a 4 pt right margin), with the
+//  date (MON 21) in lavender above the seconds. It ticks once a second, and only
+//  while the row can be seen (`RowActivity`) and the clock is on it (in a window).
+//  No animation: the digits just swap.
 //
 
 import AppKit
@@ -19,17 +20,26 @@ final class PixelClockWidget: NSObject, PKWidget {
 	static let bottom: CGFloat = 7
 	/// Between the minutes image and the seconds image.
 	static let gap: CGFloat = 4
+	/// Between the seconds' top and the date, and the date's right edge.
+	static let dateGap: CGFloat = 2
+	/// The seconds' right edge.
+	static let dateRight: CGFloat = 131
 
 	var customizationLabel: String = "Clock"
 	var view: NSView!
 
 	let mainView = PixelClockWidget.makeImageView()
 	let secondsView = PixelClockWidget.makeImageView()
+	/// `MON 21`, right-aligned to the seconds, 2 pt above them.
+	let dateView = PixelClockWidget.makeImageView()
 
 	/// The one-shot tick timer; nil while the row is inactive or the clock is off it.
 	private(set) var timer: Timer?
 	private(set) var lastMain: String?
 	private(set) var lastSeconds: String?
+	private(set) var lastDate: String?
+	/// Times the date image was drawn (once per day, plus the first draw).
+	private(set) var dateRedraws = 0
 
 	private let activity: RowActivity
 	private let now: () -> Date
@@ -101,6 +111,11 @@ final class PixelClockWidget: NSObject, PKWidget {
 								width: mainWidth, height: rows * CGFloat(ClockCells.mainPointsPerPixel))
 		secondsView.frame = NSRect(x: mainWidth + PixelClockWidget.gap, y: PixelClockWidget.bottom,
 								   width: secondsWidth, height: rows * CGFloat(ClockCells.secondsPointsPerPixel))
+		// The date's frame is set to its image's size, right-aligned to the seconds, when drawn.
+		dateView.frame = NSRect(x: PixelClockWidget.dateRight, y: PixelClockWidget.bottom + 10 + PixelClockWidget.dateGap,
+								width: 0, height: rows)
+		dateView.imageAlignment = .alignBottomRight
+		container.addSubview(dateView)
 		container.addSubview(mainView)
 		container.addSubview(secondsView)
 		container.setAccessibilityElement(true)
@@ -136,7 +151,19 @@ final class PixelClockWidget: NSObject, PKWidget {
 			lastSeconds = parts.seconds
 			secondsView.image = ClockCells.secondsImage(parts.seconds)
 		}
-		view.setAccessibilityValue(parts.main + parts.seconds)
+		// The date is rebuilt only when the day changes (the text is cheap to compare, so a
+		// wake after midnight or a clock change is caught by the next redraw).
+		let dateText = ClockCells.dateText(date, calendar: calendar)
+		if dateText != lastDate {
+			lastDate = dateText
+			dateRedraws += 1
+			let image = ClockCells.dateImage(dateText)
+			dateView.image = image
+			// Right-aligned to the seconds' right edge (x 131), 2 pt above their top.
+			dateView.frame = NSRect(x: PixelClockWidget.dateRight - image.size.width, y: dateView.frame.minY,
+									width: image.size.width, height: image.size.height)
+		}
+		view.setAccessibilityValue(dateText + " " + parts.main + parts.seconds)
 	}
 
 	// MARK: Timer
@@ -180,7 +207,7 @@ final class PixelClockWidget: NSObject, PKWidget {
 			forName: .rowActivityDidChange, object: activity, queue: nil) { [weak self] _ in
 			self?.onMain { $0.activityDidChange() }
 		}
-		let clockChanges: [Notification.Name] = [.NSSystemClockDidChange, .NSSystemTimeZoneDidChange]
+		let clockChanges: [Notification.Name] = [.NSSystemClockDidChange, .NSSystemTimeZoneDidChange, .NSCalendarDayChanged]
 		observers = clockChanges.map { name in
 			notificationCenter.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
 				self?.onMain { $0.timeDidChange() }
